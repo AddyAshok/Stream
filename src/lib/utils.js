@@ -40,16 +40,28 @@ export function setHostLoggedIn(on) {
   }
 }
 
-export function createRoomId(length = 12) {
+export function createId(length) {
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
   const bytes = crypto.getRandomValues(new Uint8Array(length));
   return Array.from(bytes, (b) => chars[b % chars.length]).join("");
 }
 
+export const createRoomId = () => createId(12);
+
+/** Is browser ki pehchaan: refresh ke baad wahi participant apni jagah wapas le sakta hai. */
+export function deviceId() {
+  const id = readStore("device-id") || createId(20);
+  writeStore("device-id", id);
+  return id;
+}
+
 export const isValidRoomId = (id) => /^[A-Za-z0-9]{8,64}$/.test(id || "");
 
-export const candidateLink = (roomId) =>
-  `${window.location.origin}${window.location.pathname}?r=${roomId}`;
+/** Har invite ka apna link hota hai; token ke bina interviewer andar nahi aane deta. */
+export const inviteLink = (roomId, token) =>
+  `${window.location.origin}${window.location.pathname}?r=${roomId}&i=${token}`;
+
+export const cleanName = (name, fallback = "Participant") => String(name || "").trim().slice(0, 60) || fallback;
 
 export function formatDuration(seconds) {
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");

@@ -1,158 +1,166 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Controls from "./Controls.jsx";
 import InviteBar from "./InviteBar.jsx";
+import PeoplePanel from "./PeoplePanel.jsx";
+import RequestBar from "./RequestBar.jsx";
 import Sidebar from "./Sidebar.jsx";
 import Stage from "./Stage.jsx";
+import { overlayFor } from "./StatusOverlay.jsx";
 import TopBar from "./TopBar.jsx";
 import { useCallTimer } from "../hooks/useCallTimer.js";
 import { useLeaveWarning } from "../hooks/useLeaveWarning.js";
 import { useLocalMedia } from "../hooks/useLocalMedia.js";
-import { usePeerCall } from "../hooks/usePeerCall.js";
+import { useMeeting } from "../hooks/useMeeting.js";
 import { useRecorder } from "../hooks/useRecorder.js";
 import { useScreenShare } from "../hooks/useScreenShare.js";
 import { useViewMode } from "../hooks/useViewMode.js";
-import { MAX_CHAT_LENGTH } from "../config.js";
+import { buildTiles } from "../lib/buildTiles.js";
+import { inviteLink } from "../lib/utils.js";
+
+/** Top bar ka status. "outside" = meeting chal rahi ho sakti hai, par ye user andar nahi hai. */
+function pillStatus({ isHost, phase, reason, status }) {
+  if (phase === "connecting") return "connecting";
+  if (phase === "closed") return ["ended", "left", "lost"].includes(reason) ? "ended" : "outside";
+  if (["denied", "requested", "rejected"].includes(phase)) return "outside";
+  return isHost || phase !== "offline" ? status : "waiting";
+}
+
+function stageNote({ isHost, phase, status }) {
+  if (phase === "reconnecting") return "The interviewer lost connection. Reconnecting...";
+  if (isHost && status === "waiting") return "The meeting has not started yet. Invite participants, then press Start Meeting.";
+  if (!isHost && phase === "lobby") {
+    return status === "ongoing" ? "Joining the meeting..." : "You will join automatically when the interviewer starts the meeting.";
+  }
+  return "";
+}
 
 /** Hooks ko jodta hai aur layout banata hai; asli kaam hooks aur chhote components mein hai. */
-export default function RoomScreen({ roomId, isHost, name }) {
-  const [remoteName, setRemoteName] = useState(isHost ? "Candidate" : "Interviewer");
+export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   const [messages, setMessages] = useState([]);
-  const [dataOpens, setDataOpens] = useState(0); // data channel kitni baar khula
-  const [remoteState, setRemoteState] = useState({ mic: true, video: true });
-  const [spotlight, setSpotlight] = useState(false);
-  const [remoteRecording, setRemoteRecording] = useState(false);
   const [notice, setNotice] = useState("");
   const nextId = useRef(0);
   const roomRef = useRef(null);
-
-  const media = useLocalMedia();
   const view = useViewMode({ roomRef, onError: setNotice });
 
   const addMessage = (message) =>
     setMessages((list) => [...list, { ...message, id: nextId.current++ }]);
 
-  // Doosri taraf ka data bharose layak nahi, isliye type aur length yahin theek karo.
-  function handleMessage(msg) {
-    if (msg.type === "hello" && msg.name) setRemoteName(String(msg.name).slice(0, 60));
-    if (msg.type === "rec") setRemoteRecording(msg.on === true);
-    if (msg.type === "state") setRemoteState({ mic: msg.mic !== false, video: msg.video !== false });
-    if (msg.type === "spotlight" && !isHost) setSpotlight(msg.on === true); // sirf host chun sakta hai
-    if (msg.type === "chat") {
-      const time = Number.isNaN(Date.parse(msg.time)) ? new Date().toISOString() : msg.time;
-      addMessage({
-        name: String(msg.name || remoteName).slice(0, 60),
-        text: String(msg.text ?? "").slice(0, MAX_CHAT_LENGTH),
-        time,
-      });
-    }
-  }
-
-  function handleDataOpen() {
-    setDataOpens((n) => n + 1);
-    call.send({ type: "hello", name });
-    // Data channel recording ke baad khula ho to bhi notice zaroor pahunche.
-    if (recorder.recording) call.send({ type: "rec", on: true });
-  }
-
-  const call = usePeerCall({
+  const meeting = useMeeting({
     roomId,
     isHost,
-    localStream: media.stream,
+    token,
+    name,
     getOutgoingStream: () => screen.getOutgoingStream(),
-    onDataOpen: handleDataOpen,
-    onMessage: handleMessage,
+    onChat: addMessage,
+    onToken,
   });
-  const isLive = call.status === "connected";
-  const isEnded = call.status === "ended";
+  const { actions, phase, status } = meeting;
+  const isInside = ["lobby", "joined", "reconnecting"].includes(phase);
+  const isEnded = phase === "closed" || status === "ended";
+  const isLive = isInside && status === "ongoing" && meeting.members.length > 0;
 
+  // Participant ka camera tabhi chalu hota hai jab interviewer uska invite maan le.
+  const media = useLocalMedia({
+    enabled: isHost ? !isEnded : isInside,
+    hostMuted: Boolean(meeting.members.find((m) => m.id === meeting.selfId)?.hostMuted),
+  });
   const screen = useScreenShare({
     cameraStream: media.stream,
-    replaceVideoTrack: call.replaceVideoTrack,
-    isEnded,
+    replaceVideoTrack: actions.replaceVideoTrack,
+    isEnded: !media.stream,
     onError: setNotice,
   });
-
-  // Screen aur recording dono yahi tiles dikhate hain; host hamesha pehle.
   const videoOn = media.camOn || Boolean(screen.screenStream);
-  const localTile = {
-    isLocal: true,
-    isHost,
-    stream: screen.screenStream || media.stream,
-    name,
-    micOn: media.micOn,
-    videoOn,
-    mirrored: !screen.screenStream,
-  };
-  const remoteTile = {
-    isLocal: false,
-    isHost: !isHost,
-    stream: call.remoteStream,
-    name: remoteName,
-    micOn: remoteState.mic,
-    videoOn: remoteState.video,
-  };
-  const tiles = isHost ? [localTile, remoteTile] : [remoteTile, localTile];
+  const tiles = buildTiles({ meeting, isHost, name, media, screenStream: screen.screenStream, videoOn });
 
   const recorder = useRecorder({
     tiles,
-    audioStreams: [media.stream, call.remoteStream],
+    audioTracks: tiles.filter((t) => t.audioTrack && !t.hostMuted).map((t) => t.audioTrack),
     isLive,
-    onChange: useCallback((on) => call.send({ type: "rec", on }), [call.send]),
+    onChange: actions.setRecording,
     onError: setNotice,
   });
-  const seconds = useCallTimer(isLive);
+  const seconds = useCallTimer(meeting.startedAt, isLive);
   useLeaveWarning(isLive || recorder.recording);
 
-  // Mic/camera aur spotlight ki haalat doosri taraf bhejo (naya connection khulne par bhi).
+  // Apne mic/camera ki haalat interviewer ko bhejo; wahan se sabko milti hai.
+  const isReady = Boolean(media.stream);
   useEffect(() => {
-    call.send({ type: "state", mic: media.micOn, video: videoOn });
-  }, [dataOpens, media.micOn, videoOn, call.send]);
-  useEffect(() => {
-    if (isHost) call.send({ type: "spotlight", on: spotlight });
-  }, [dataOpens, isHost, spotlight, call.send]);
+    actions.setMedia({ ready: isReady, mic: media.micOn, video: videoOn });
+  }, [actions, isReady, media.micOn, videoOn]);
 
-  // Call khatam: pehle recording save karo, phir screen, camera aur mic band karo.
+  // Meeting khatam ya chhodi: recording save karo, screen share band karo, UI wapas lao.
   useEffect(() => {
     if (!isEnded) return;
     recorder.stop();
     screen.stop();
-    media.stop();
-    setRemoteRecording(false);
     view.exitFocus();
-  }, [isEnded, recorder.stop, screen.stop, media.stop]);
+  }, [isEnded, recorder.stop, screen.stop]);
 
   function sendChat(text) {
-    const message = { type: "chat", name, text, time: new Date().toISOString() };
-    call.send(message);
-    addMessage({ ...message, mine: true });
+    actions.sendChat(text);
+    addMessage({ text, name, mine: true, time: new Date().toISOString() });
   }
+
+  async function copyInvite(invite) {
+    const link = inviteLink(roomId, invite.token);
+    try {
+      await navigator.clipboard.writeText(link);
+      setNotice(`Invite link for ${invite.name} copied. Send it only to them.`);
+    } catch {
+      setNotice(`Could not copy the link. Send this link to ${invite.name}: ${link}`);
+    }
+  }
+
+  const overlay = overlayFor({ isHost, phase, reason: meeting.reason, status, mediaError: media.error });
 
   return (
     <div className={`room ${view.focus ? "focus" : ""}`} ref={roomRef}>
-      <TopBar isHost={isHost} status={call.status} seconds={seconds} isRecording={recorder.recording || remoteRecording} />
-      {isHost && <InviteBar roomId={roomId} />}
-      {remoteRecording && <p className="banner" role="alert">Ye interview record ho raha hai</p>}
+      <TopBar
+        isHost={isHost}
+        status={pillStatus({ isHost, phase, reason: meeting.reason, status })}
+        count={isLive ? meeting.members.length : 0}
+        seconds={seconds}
+        isRecording={meeting.recording}
+      />
+      {isHost && !isEnded && <InviteBar onInvite={actions.invite} onCopy={copyInvite} />}
+      <RequestBar requests={meeting.requests} onApprove={actions.approve} onReject={actions.reject} />
+      {!isHost && meeting.recording && <p className="banner" role="alert">This interview is being recorded</p>}
       {notice && (
-        <p className="banner error" role="alert">
-          {notice} <button className="btn" type="button" onClick={() => setNotice("")}>Theek hai</button>
+        <p className="banner notice-bar" role="alert">
+          <span>{notice}</span> <button className="btn small" type="button" onClick={() => setNotice("")}>OK</button>
         </p>
       )}
       <div className="room-body">
-        <Stage tiles={tiles} spotlight={spotlight} mediaError={media.error} ended={isEnded} endReason={call.endReason} />
-        <Sidebar isHost={isHost} roomId={roomId} messages={messages} canSend={dataOpens > 0 && !isEnded} onSend={sendChat} />
+        <Stage
+          tiles={tiles}
+          spotlight={isLive && meeting.spotlight}
+          note={overlay ? "" : stageNote({ isHost, phase, status })}
+          overlay={overlay}
+          onRequest={actions.requestAccess}
+          onHostMute={isHost ? actions.setHostMuted : null}
+        />
+        <Sidebar
+          isHost={isHost}
+          roomId={roomId}
+          messages={messages}
+          canSend={phase === "joined" && isLive}
+          onSend={sendChat}
+          count={isLive ? meeting.members.length : 0}
+          people={
+            <PeoplePanel
+              isHost={isHost}
+              selfId={meeting.selfId}
+              members={isLive ? meeting.members : []}
+              invites={meeting.invites}
+              ended={isEnded}
+              onCopy={copyInvite}
+              onRevoke={actions.revoke}
+            />
+          }
+        />
       </div>
-      <Controls
-        isHost={isHost}
-        media={media}
-        screen={screen}
-        recorder={recorder}
-        view={view}
-        spotlight={spotlight}
-        onSpotlight={() => setSpotlight((on) => !on)}
-        isLive={isLive}
-        disabled={!media.stream || isEnded}
-        onEnd={call.endCall}
-      />
+      <Controls isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canLeave={isInside} />
     </div>
   );
 }

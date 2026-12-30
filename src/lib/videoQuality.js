@@ -1,4 +1,4 @@
-import { CALL_VIDEO_BITRATE, VIDEO_CODECS } from "../config.js";
+import { CALL_VIDEO_BITRATES, VIDEO_CODECS } from "../config.js";
 
 /**
  * SDP ki m=video line mein VP9/VP8 ko sabse aage laata hai. Baaki codecs fallback
@@ -16,16 +16,21 @@ export function preferVideoCodecs(sdp) {
   });
 }
 
-/** Video sender ka max bitrate badhata hai. Fail ho to call default quality par chalti hai. */
-export async function raiseVideoBitrate(peerConnection) {
+/**
+ * Video sender ki limit participants ki ginti se set karta hai. 4+ log hone par camera
+ * aadhe size mein jaata hai (CPU bachane ko); screen share poore size mein, taaki text padha jaye.
+ */
+export async function tuneVideo(peerConnection, remoteCount, isScreen) {
   const sender = peerConnection?.getSenders().find((s) => s.track?.kind === "video");
   const params = sender?.getParameters();
   if (!params?.encodings?.length) return;
-  params.encodings[0].maxBitrate = CALL_VIDEO_BITRATE;
-  params.encodings[0].maxFramerate = 30;
+  const step = Math.min(Math.max(remoteCount, 1), CALL_VIDEO_BITRATES.length) - 1;
+  params.encodings[0].maxBitrate = CALL_VIDEO_BITRATES[step];
+  params.encodings[0].maxFramerate = isScreen ? 15 : 30;
+  params.encodings[0].scaleResolutionDownBy = remoteCount >= 3 && !isScreen ? 2 : 1;
   try {
     await sender.setParameters(params);
   } catch (err) {
-    console.warn("Video bitrate set nahi hua:", err);
+    console.warn("Could not set video bitrate:", err);
   }
 }

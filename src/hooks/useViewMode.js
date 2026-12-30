@@ -58,7 +58,7 @@ export function useViewMode({ roomRef, onError }) {
       }
     } catch {
       exitedByButton.current = false;
-      onError("Browser ne full screen nahi hone diya. iPhone par ye feature nahi chalta.");
+      onError("The browser did not allow full screen. This feature does not work on iPhone.");
     }
   }
 

@@ -1,55 +1,63 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { MEDIA_CONSTRAINTS } from "../config.js";
 
 const ERROR_TEXT = {
   NotAllowedError:
-    "Camera/mic ki permission nahi mili. Address bar ke lock icon se Camera aur Microphone allow karo, phir dobara try karo.",
-  NotFoundError: "Camera ya mic nahi mila. Device connect karke dobara try karo.",
+    "Camera/mic permission was denied. Allow Camera and Microphone from the lock icon in the address bar, then try again.",
+  NotFoundError: "No camera or mic found. Connect a device and try again.",
   NotReadableError:
-    "Camera ya mic kisi doosri app ya browser mein chal raha hai. Use band karke dobara try karo.",
+    "The camera or mic is being used by another app or browser. Close it and try again.",
 };
 
-/** Camera + mic ka stream, aur unke on/off toggles. */
-export function useLocalMedia() {
+/**
+ * Camera + mic ka stream. enabled hone par hi permission maangta hai, aur band hone par sab rokta hai.
+ * hostMuted: interviewer ne mute kiya ho to mic band rehta hai, chahe user ki apni setting chalu ho.
+ */
+export function useLocalMedia({ enabled, hostMuted }) {
   const [stream, setStream] = useState(null);
   const [error, setError] = useState("");
-  const [micOn, setMicOn] = useState(true);
+  const [micWanted, setMicWanted] = useState(true);
   const [camOn, setCamOn] = useState(true);
+  const micOn = micWanted && !hostMuted;
 
   useEffect(() => {
+    if (!enabled) return;
     if (!navigator.mediaDevices?.getUserMedia) {
-      setError("Camera/mic sirf HTTPS ya localhost par chalta hai. Sahi link se kholo.");
+      setError("Camera/mic only works on HTTPS or localhost. Open the correct link.");
       return;
     }
     let cancelled = false;
     let media = null;
+    const stopAll = () => media?.getTracks().forEach((t) => t.stop());
     navigator.mediaDevices
       .getUserMedia(MEDIA_CONSTRAINTS)
       .then((result) => {
         media = result;
-        if (cancelled) media.getTracks().forEach((t) => t.stop());
+        if (cancelled) stopAll();
         else setStream(media);
       })
       .catch((err) => {
-        if (!cancelled) setError(ERROR_TEXT[err.name] || `Camera/mic shuru nahi hua: ${err.message}`);
+        if (!cancelled) setError(ERROR_TEXT[err.name] || `Camera/mic did not start: ${err.message}`);
       });
     return () => {
       cancelled = true;
-      media?.getTracks().forEach((t) => t.stop());
+      stopAll();
+      setStream(null);
     };
-  }, []);
+  }, [enabled]);
 
-  function toggleMic() {
-    stream.getAudioTracks().forEach((t) => (t.enabled = !micOn));
-    setMicOn(!micOn);
-  }
+  useEffect(() => {
+    stream?.getAudioTracks().forEach((t) => (t.enabled = micOn));
+    stream?.getVideoTracks().forEach((t) => (t.enabled = camOn));
+  }, [stream, micOn, camOn]);
 
-  function toggleCam() {
-    stream.getVideoTracks().forEach((t) => (t.enabled = !camOn));
-    setCamOn(!camOn);
-  }
-
-  const stop = useCallback(() => stream?.getTracks().forEach((t) => t.stop()), [stream]);
-
-  return { stream, error, micOn, camOn, toggleMic, toggleCam, stop };
+  return {
+    stream,
+    error,
+    micOn,
+    camOn,
+    hostMuted,
+    toggleMic: () => !hostMuted && setMicWanted((on) => !on),
+    toggleCam: () => setCamOn((on) => !on),
+  };
 }

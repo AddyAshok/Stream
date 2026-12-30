@@ -96,8 +96,8 @@ input, textarea {
 .topbar-end { margin-left: auto; display: flex; align-items: center; gap: 14px; }
 .timer { font-variant-numeric: tabular-nums; font-weight: 600; }
 .pill { padding: 2px 12px; border: 1px solid currentColor; border-radius: 99px; font-size: 13px; font-weight: 600; }
-.pill.connecting, .pill.waiting { color: var(--warn); }
-.pill.connected { color: var(--accent); }
+.pill.connecting, .pill.waiting, .pill.outside { color: var(--warn); }
+.pill.ongoing { color: var(--accent); }
 .pill.ended { color: var(--danger-text); }
 .rec { display: flex; align-items: center; gap: 6px; color: var(--danger-text); font-weight: 700; }
 .rec::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
@@ -106,29 +106,40 @@ input, textarea {
 .invite label { flex: none; color: var(--muted); }
 .invite input { max-width: 520px; }
 .invite .btn { flex: none; }
-.invite-message { color: var(--accent); font-size: 14px; }
-.invite-message:empty { display: none; }
 
 .banner { padding: 8px 16px; background: var(--danger); color: #fff; font-weight: 600; text-align: center; }
-.banner.error { background: var(--raised); color: var(--warn); }
+.banner.notice-bar, .banner.request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--raised);
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+.banner.request { color: var(--text); font-weight: 400; }
+.btn.small { min-height: 36px; padding: 4px 12px; font-size: 14px; }
+.count { color: var(--muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* ---- Videos: do barabar tiles ---- */
+/* ---- Videos: 1 se 6 tiles; rows aur columns tileLayout.js se aate hain ---- */
 .stage {
   position: relative;
   min-width: 0;
   min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1fr);
-  gap: 10px;
-  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
   overflow: hidden;
 }
-.stage.spotlight { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.stage-note { padding: 6px 10px; color: var(--warn); text-align: center; }
+.tiles { position: relative; flex: 1; min-height: 0; display: grid; }
 .tile {
   position: relative;
   min-width: 0;
   min-height: 0;
+  margin: 5px;
   overflow: hidden;
   border-radius: 14px;
   background: var(--tile);
@@ -151,7 +162,9 @@ input, textarea {
   font-size: 14px;
 }
 .tile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile-muted { flex: none; color: var(--danger-text); font-weight: 600; }
+.mic-off { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.tile-mute { position: absolute; top: 8px; right: 8px; z-index: 1; background: rgb(13 20 23 / 0.85); }
+.tile-muted { display: flex; align-items: center; gap: 5px; flex: 0 1 auto; overflow: hidden; white-space: nowrap; color: var(--danger-text); font-weight: 600; }
 .tile-placeholder {
   position: absolute;
   inset: 0;
@@ -209,6 +222,13 @@ input, textarea {
 .notes label { color: var(--muted); font-size: 14px; }
 .notes textarea { flex: 1; min-height: 120px; resize: none; }
 
+.people { height: 100%; overflow-y: auto; padding: 14px; }
+.people h2 { font-size: 15px; }
+.people ul { margin: 6px 0 20px; padding: 0; list-style: none; }
+.people li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.person { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.person .hint { display: block; }
+
 /* ---- Controls ---- */
 .controls {
   display: flex;
@@ -248,7 +268,6 @@ input, textarea {
     flex: none;
     height: 58dvh;
     min-height: 320px;
-    grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
   }
   .room.focus .stage { flex: 1; height: auto; min-height: 0; }
   .sidebar { height: 340px; border-left: 0; border-top: 1px solid var(--line); }

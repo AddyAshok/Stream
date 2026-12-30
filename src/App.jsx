@@ -4,16 +4,19 @@ import RoomScreen from "./components/RoomScreen.jsx";
 import SetupScreen from "./components/SetupScreen.jsx";
 import { createRoomId, isHostLoggedIn, isValidRoomId, loadName, saveName, setHostLoggedIn } from "./lib/utils.js";
 
-// Router ki jagah sirf query params: ?r=ROOM (candidate), ?r=ROOM&h=1 (interviewer).
+// Router ki jagah sirf query params: ?r=ROOM&i=TOKEN (invited participant), ?r=ROOM&h=1 (interviewer).
 const params = new URLSearchParams(window.location.search);
 const roomId = params.get("r");
 const isHost = params.get("h") === "1";
 const hasRoom = isValidRoomId(roomId);
 const isCandidate = hasRoom && !isHost;
+const inviteToken = params.get("i") || "";
+// Har invite ka naam alag yaad rakho, taaki ek browser mein do participants ke naam na mile.
+const nameKey = isCandidate ? `candidate-${inviteToken || roomId}` : "interviewer";
 
 export default function App() {
   const [loggedIn, setLoggedIn] = useState(isHostLoggedIn);
-  const [name, setName] = useState(() => loadName(isCandidate ? "candidate" : "interviewer"));
+  const [name, setName] = useState(() => loadName(nameKey));
 
   function changeLogin(on) {
     setHostLoggedIn(on);
@@ -24,12 +27,12 @@ export default function App() {
   if (isCandidate && !name) {
     return (
       <SetupScreen
-        heading="Interview join karo"
-        hint="Agle step par browser camera aur mic ki permission maangega."
-        buttonText="Join karo"
+        heading="Join the interview"
+        hint="After your invite is checked, the browser will ask for camera and mic permission."
+        buttonText="Join"
         defaultName=""
         onSubmit={(value) => {
-          saveName("candidate", value);
+          saveName(nameKey, value);
           setName(value);
         }}
       />
@@ -42,10 +45,10 @@ export default function App() {
   if (!hasRoom) {
     return (
       <SetupScreen
-        heading="Naya interview shuru karo"
-        hint="Room banne ke baad aapko candidate ke liye ek link milega."
+        heading="Start a new interview"
+        hint="In the room, you can create a separate invite link for each participant."
         buttonText="Create interview room"
-        notice={roomId === null ? "" : "Ye room link sahi nahi hai. Naya room banao ya sahi link maango."}
+        notice={roomId === null ? "" : "This room link is not valid. Create a new room or ask for the correct link."}
         defaultName={name}
         onSubmit={(value) => {
           saveName("interviewer", value);
@@ -56,5 +59,11 @@ export default function App() {
     );
   }
 
-  return <RoomScreen roomId={roomId} isHost={isHost} name={name || "Interviewer"} />;
+  // Request approve hone par token URL mein daalo, taaki refresh ke baad bhi invite bana rahe.
+  function rememberToken(token) {
+    saveName(`candidate-${token}`, name);
+    window.history.replaceState(null, "", `?r=${roomId}&i=${token}`);
+  }
+
+  return <RoomScreen roomId={roomId} isHost={isHost} token={inviteToken} name={name || "Interviewer"} onToken={rememberToken} />;
 }

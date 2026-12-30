@@ -13,12 +13,12 @@ export function useScreenShare({ cameraStream, replaceVideoTrack, isEnded, onErr
     trackRef.current = null;
     track.stop();
     setScreenStream(null);
-    replaceVideoTrack(cameraStream?.getVideoTracks()[0]);
+    replaceVideoTrack(cameraStream?.getVideoTracks()[0], false);
   }, [cameraStream, replaceVideoTrack]);
 
   async function start() {
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      onError("Is browser mein screen share nahi chalta. Desktop browser use karo.");
+      onError("This browser does not support screen sharing. Use a desktop browser.");
       return;
     }
     try {
@@ -29,11 +29,11 @@ export function useScreenShare({ cameraStream, replaceVideoTrack, isEnded, onErr
       trackRef.current = track;
       track.addEventListener("ended", stop); // browser ka "Stop sharing" button
       setScreenStream(stream);
-      await replaceVideoTrack(track);
+      await replaceVideoTrack(track, true);
     } catch (err) {
       stop();
       // NotAllowedError = user ne picker cancel kiya, ye error nahi hai.
-      if (err.name !== "NotAllowedError") onError(`Screen share shuru nahi hua: ${err.message}`);
+      if (err.name !== "NotAllowedError") onError(`Screen sharing did not start: ${err.message}`);
     }
   }
 

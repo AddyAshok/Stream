@@ -1,0 +1,236 @@
+import { MAX_CHAT_LENGTH, MAX_PARTICIPANTS } from "../config.js";
+import { createMesh } from "./mesh.js";
+import { loadRoom, saveRoom } from "./roomStore.js";
+import { createSignaling } from "./signaling.js";
+import { closeWhenDead } from "./watchConnection.js";
+import { cleanName, createId } from "./utils.js";
+
+/**
+ * Interviewer ka session: meeting ka "server". Saare permission faisle yahin hote hain.
+ * Participant sirf request bhejta hai; status, member list, mute aur chat yahin se sabko jaate hain.
+ *
+ * Participant -> host: join, request, media, chat, leave
+ * Host -> participant: welcome, denied, rejected, approved, meeting, chat, closed
+ */
+export function createHostSession({ roomId, name, getOutgoingStream, handlers }) {
+  const selfId = `hr-${roomId}`;
+  const room = loadRoom(roomId);
+  const clients = new Set(); // { conn, id, token, device, name, ready, mic, video, seq, requested }
+  let online = false;
+  let recording = false;
+  let spotlight = false;
+
+  // Time par based seq host ke refresh ke baad bhi hamesha badhta hi hai.
+  let lastSeq = 0;
+  const nextSeq = () => (lastSeq = Math.max(lastSeq + 1, Date.now()));
+  const self = { id: selfId, name, isHost: true, ready: false, mic: true, video: true, hostMuted: false, seq: nextSeq() };
+
+  const mesh = createMesh({ getPeer: () => signaling.peer, getOutgoingStream, onStreams: handlers.onStreams });
+
+  // ---- State ----
+
+  const findInvite = (token) => room.invites.find((i) => i.token === token);
+  const joined = () => [...clients].filter((c) => c.seq).sort((a, b) => a.seq - b.seq);
+  const memberList = () => [
+    self,
+    ...joined().map((c) => ({ ...c, isHost: false, hostMuted: Boolean(findInvite(c.token)?.hostMuted) })),
+  ].map(({ id, name, isHost, mic, video, hostMuted, seq }) => ({ id, name, isHost, mic, video, hostMuted, seq }));
+
+  function send(client, message) {
+    if (client.conn.open) client.conn.send(message);
+  }
+
+  /** Har badlav ke baad: save karo, sabko bhejo, connections aur UI update karo. */
+  function publish() {
+    saveRoom(roomId, room);
+    const members = memberList();
+    const meeting = {
+      type: "meeting",
+      status: room.status,
+      elapsed: room.startedAt ? Date.now() - room.startedAt : 0,
+      recording,
+      spotlight,
+    };
+    for (const c of clients) {
+      // Lobby wale ko member list nahi milti, isliye wo kisi se jud nahi sakta.
+      if (c.token) send(c, { ...meeting, members: c.seq ? members : [] });
+    }
+    if (room.status === "ongoing" && self.ready) mesh.sync(members, selfId);
+    handlers.onState({
+      phase: online ? "joined" : "connecting",
+      status: room.status,
+      startedAt: room.startedAt,
+      selfId,
+      members,
+      recording,
+      spotlight,
+      invites: room.invites.map((invite) => {
+        const client = [...clients].find((c) => c.token === invite.token);
+        return { ...invite, state: client ? (client.seq ? "joined" : "lobby") : "offline" };
+      }),
+      requests: [...clients].filter((c) => c.requested).map(({ id, name }) => ({ id, name })),
+    });
+  }
+
+  function close(client, reason) {
+    clients.delete(client);
+    send(client, { type: "closed", reason });
+    setTimeout(() => client.conn.close(), 500); // message pahunchne ka time
+  }
+
+  // ---- Access rules ----
+
+  const isFull = () => joined().length + 1 >= MAX_PARTICIPANTS;
+
+  /** Andar aane ka akela raasta: invited + meeting ongoing + jagah khaali. */
+  function admit(client) {
+    if (room.status !== "ongoing" || !self.ready) return;
+    if (!client.token || !client.ready || client.seq) return;
+    if (isFull()) close(client, "full");
+    else client.seq = nextSeq();
+  }
+
+  function handleJoin(client, msg) {
+    if (client.token) return;
+    client.name = cleanName(msg.name);
+    client.device = String(msg.device || "");
+    if (room.status === "ended") return close(client, "ended");
+    const invite = findInvite(String(msg.token || ""));
+    if (!invite) return send(client, { type: "denied" });
+
+    // Ek invite = ek insaan. Usi browser se dobara aaye to purana connection hatao.
+    const existing = [...clients].find((c) => c.token === invite.token);
+    if (existing && existing.device !== client.device) return close(client, "in-use");
+    if (existing) close(existing, "replaced");
+    if (room.status === "ongoing" && isFull()) return close(client, "full");
+    client.token = invite.token;
+    client.requested = false;
+    send(client, { type: "welcome" });
+  }
+
+  function relayChat(from, text) {
+    const message = {
+      type: "chat",
+      name: from.name,
+      text: String(text ?? "").slice(0, MAX_CHAT_LENGTH),
+      time: new Date().toISOString(),
+    };
+    joined().forEach((c) => c !== from && send(c, message));
+    if (from !== self) handlers.onChat(message);
+  }
+
+  // Participant ka data bharose layak nahi: har message ki permission yahin check hoti hai.
+  function handleMessage(client, msg) {
+    if (!clients.has(client) || !msg || typeof msg !== "object") return;
+    if (msg.type === "join") handleJoin(client, msg);
+    else if (msg.type === "request" && !client.token && client.name) client.requested = true;
+    else if (msg.type === "leave") clients.delete(client);
+    else if (msg.type === "media" && client.token) {
+      client.ready = client.ready || msg.ready === true;
+      client.mic = msg.mic === true;
+      client.video = msg.video === true;
+      admit(client);
+    } else if (msg.type === "chat" && client.seq) return relayChat(client, msg.text);
+    else return;
+    publish();
+  }
+
+  function handleConnection(conn) {
+    if (clients.size >= 50) return conn.close(); // spam se bachao
+    const client = { conn, id: conn.peer, token: null, name: "", ready: false, mic: false, video: false, seq: 0 };
+    clients.add(client);
+    conn.on("open", () => closeWhenDead(conn));
+    conn.on("data", (msg) => handleMessage(client, msg));
+    conn.on("close", () => clients.delete(client) && publish());
+  }
+
+  const signaling = createSignaling({
+    id: selfId,
+    onOpen() {
+      online = true;
+      publish();
+    },
+    onUnsupported: () => handlers.onState({ phase: "closed", reason: "unsupported" }),
+    onCall: (call) => mesh.receive(call),
+    onConnection: handleConnection,
+  });
+  publish();
+
+  function addInvite(inviteName) {
+    const invite = { token: createId(20), name: cleanName(inviteName), hostMuted: false };
+    room.invites.push(invite);
+    return invite;
+  }
+  const findRequest = (id) => [...clients].find((c) => c.id === id && c.requested);
+
+  // ---- Interviewer ke actions ----
+  return {
+    start() {
+      if (room.status !== "waiting" || !self.ready) return;
+      room.status = "ongoing";
+      room.startedAt = Date.now();
+      [...clients].forEach(admit);
+      publish();
+    },
+    /** Sabko disconnect karo. Peer chalu rehta hai taaki baad mein aane wale ko "ended" dikhe. */
+    end() {
+      if (room.status !== "ongoing") return;
+      room.status = "ended";
+      recording = false;
+      spotlight = false;
+      [...clients].forEach((c) => close(c, "ended"));
+      mesh.close();
+      publish();
+    },
+    invite(inviteName) {
+      const invite = addInvite(inviteName);
+      publish();
+      return invite;
+    },
+    revoke(token) {
+      room.invites = room.invites.filter((i) => i.token !== token);
+      [...clients].filter((c) => c.token === token).forEach((c) => close(c, "removed"));
+      publish();
+    },
+    approve(id) {
+      const client = findRequest(id);
+      if (!client) return;
+      client.requested = false;
+      send(client, { type: "approved", token: addInvite(client.name).token });
+      publish();
+    },
+    reject(id) {
+      const client = findRequest(id);
+      if (!client) return;
+      client.requested = false;
+      send(client, { type: "rejected" });
+      publish();
+    },
+    /** Invite par save hota hai, taaki participant refresh karke mute se na bach sake. */
+    setHostMuted(id, on) {
+      const invite = findInvite(joined().find((c) => c.id === id)?.token);
+      if (!invite) return;
+      invite.hostMuted = on;
+      publish();
+    },
+    setMedia({ ready, mic, video }) {
+      Object.assign(self, { ready, mic, video });
+      if (ready) [...clients].forEach(admit);
+      publish();
+    },
+    setRecording(on) {
+      recording = on;
+      publish();
+    },
+    setSpotlight(on) {
+      spotlight = on;
+      publish();
+    },
+    sendChat: (text) => relayChat(self, text),
+    replaceVideoTrack: mesh.replaceVideoTrack,
+    destroy() {
+      mesh.close();
+      signaling.destroy();
+    },
+  };
+}

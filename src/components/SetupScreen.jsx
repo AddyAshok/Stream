@@ -16,7 +16,7 @@ export default function SetupScreen({ heading, hint, buttonText, notice, default
         <p className="app-title">Video Interview</p>
         <h1>{heading}</h1>
         {notice && <p className="notice" role="alert">{notice}</p>}
-        <label htmlFor="name">Aapka naam</label>
+        <label htmlFor="name">Your name</label>
         <input
           id="name"
           value={name}

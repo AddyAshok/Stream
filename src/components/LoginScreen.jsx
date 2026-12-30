@@ -9,7 +9,7 @@ export default function LoginScreen({ onLogin }) {
   function handleSubmit(e) {
     e.preventDefault();
     if (password === HOST_PASSWORD) return onLogin();
-    setError("Password galat hai. Dobara try karo.");
+    setError("Wrong password. Please try again.");
     setPassword("");
   }
 
@@ -31,8 +31,8 @@ export default function LoginScreen({ onLogin }) {
           required
         />
         <p id="login-error" className="error-text" role="alert">{error}</p>
-        <button className="btn primary" type="submit">Login karo</button>
-        <p className="hint">Candidate ho? Interviewer ka bheja hua link kholo, password nahi chahiye.</p>
+        <button className="btn primary" type="submit">Log in</button>
+        <p className="hint">Are you a candidate? Open the link your interviewer sent you. No password needed.</p>
       </form>
     </main>
   );

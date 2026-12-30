@@ -14,10 +14,10 @@ export default function NotesPanel({ roomId }) {
 
   return (
     <div className="notes">
-      <label htmlFor="notes">Private notes (candidate ko nahi dikhte)</label>
+      <label htmlFor="notes">Private notes (not visible to candidates)</label>
       <textarea id="notes" value={notes} onChange={handleChange} />
       <p className={saved ? "hint" : "notice"} role="status">
-        {saved ? "Notes is browser mein apne aap save hote hain." : "Notes save nahi ho rahe. Band karne se pehle download kar lo."}
+        {saved ? "Notes are saved automatically in this browser." : "Notes are not being saved. Download them before closing."}
       </p>
       <button
         className="btn"
@@ -25,7 +25,7 @@ export default function NotesPanel({ roomId }) {
         disabled={!notes.trim()}
         onClick={() => downloadBlob(new Blob([notes], { type: "text/plain;charset=utf-8" }), `notes-${roomId}.txt`)}
       >
-        Notes download karo (.txt)
+        Download notes (.txt)
       </button>
     </div>
   );
