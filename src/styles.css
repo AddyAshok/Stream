@@ -147,8 +147,8 @@ input, textarea {
 /* Every person's tile is a fixed 16:9 box; laptop video fills it from the centre. */
 .tile:not(.screen) { aspect-ratio: 16 / 9; }
 /*
- * Animated border, in a different color for each participant (up to 6). A large gradient turns behind the video, and only
- * its edge shows. Turning it with transform keeps the CPU free for the call and the recording.
+ * Animated border. Each person's colors come from lib/tileThemes.js. A large gradient turns
+ * behind the video, and only its edge shows. Turning it with transform keeps the CPU free for the call and the recording.
  */
 .tile:not(.screen)::before {
   content: "";
@@ -159,22 +159,54 @@ input, textarea {
   width: 150cqmax;
   height: 150cqmax;
   margin: -75cqmax 0 0 -75cqmax;
-  /* dark, main, light, almost white, and back again for a seamless loop */
-  background: conic-gradient(var(--c1), var(--c2), var(--c3), var(--c4), var(--c3), var(--c2), var(--c1));
+  background: conic-gradient(var(--ring));
   animation: border-turn 6s linear infinite;
   will-change: transform;
 }
-.tile { --border: 5px; --c1: #9a6b12; --c2: #e09b2d; --c3: #f0d9a8; --c4: #fffbec; } /* 1: gold */
-.tile.color-1 { --c1: #0b5d3b; --c2: #1fae6e; --c3: #9be8c4; --c4: #f0fff8; } /* 2: emerald */
-.tile.color-2 { --c1: #8c1c3c; --c2: #e0476f; --c3: #f7b3c5; --c4: #fff3f6; } /* 3: ruby rose */
-.tile.color-3 { --c1: #123c8c; --c2: #3a82f0; --c3: #a9cbfb; --c4: #f2f7ff; } /* 4: sapphire */
-.tile.color-4 { --c1: #4b1d8f; --c2: #9155e8; --c3: #d0b5f8; --c4: #f8f3ff; } /* 5: amethyst */
-.tile.color-5 { --c1: #59636b; --c2: #9fadb8; --c3: #d9e1e7; --c4: #ffffff; } /* 6: platinum */
+.tile { --rim: 2px; --pipe: 10px; --border: calc(var(--rim) * 2 + var(--pipe)); }
 @keyframes border-turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .tile:not(.screen)::before { animation: none; } }
-.tile:not(.screen):is(:fullscreen, .covering)::before { display: none; }
-.tile-frame { position: absolute; inset: var(--border); margin: auto; overflow: hidden; border-radius: 9px; background: var(--tile); }
-.tile:not(.screen) > .tile-placeholder { inset: var(--border); border-radius: 9px; }
+/* 5px gradient border outside the pipe: the second background shows only under the clear border. */
+.tile:not(.screen) {
+  border: 5px solid transparent;
+  border-radius: 18px;
+  background: linear-gradient(var(--tile), var(--tile)) padding-box, linear-gradient(135deg, var(--edge)) border-box;
+}
+.tile:not(.screen):is(:fullscreen, .covering) { border: 0; border-radius: 0; }
+
+/*
+ * Hollow pipe: four dark strips between two thin lines of the turning gradient. Each strip only
+ * slides a ready-made line of text (transform), so it costs little CPU.
+ */
+.code-pipe {
+  position: absolute;
+  overflow: hidden;
+  --shade: rgb(3 5 6 / 0.85), rgb(3 5 6 / 0.25), rgb(3 5 6 / 0.85); /* makes the strip look round */
+  font: 700 calc(var(--pipe) - 1px) / var(--pipe) Consolas, "Courier New", monospace;
+  white-space: pre;
+  user-select: none;
+  pointer-events: none;
+}
+.code-pipe:is(.top, .bottom) { left: var(--rim); right: var(--rim); height: var(--pipe); background: linear-gradient(var(--shade)), linear-gradient(90deg, var(--pipe-colors)); }
+.code-pipe:is(.left, .right) { top: var(--rim); bottom: var(--rim); width: var(--pipe); background: linear-gradient(90deg, var(--shade)), linear-gradient(var(--pipe-colors)); writing-mode: vertical-rl; }
+.code-pipe.top { top: var(--rim); border-radius: 12px 12px 0 0; }
+.code-pipe.bottom { bottom: var(--rim); border-radius: 0 0 12px 12px; }
+.code-pipe.left { left: var(--rim); border-radius: 12px 0 0 12px; }
+.code-pipe.right { right: var(--rim); border-radius: 0 12px 12px 0; }
+.code-pipe span { display: block; width: max-content; height: max-content; animation-duration: 70s; animation-timing-function: linear; animation-iteration-count: infinite; will-change: transform; }
+.code-pipe span::before { content: attr(data-code); }
+/* Gradient characters. It repeats 8 times over both halves of the text, so the loop stays seamless. */
+.code-pipe span { color: transparent; -webkit-background-clip: text; background-clip: text; }
+.code-pipe:is(.top, .bottom) span { animation-name: code-x; background-image: linear-gradient(90deg, var(--code)); background-size: 12.5% 100%; }
+.code-pipe:is(.left, .right) span { animation-name: code-y; background-image: linear-gradient(var(--code)); background-size: 100% 12.5%; }
+.code-pipe:is(.bottom, .left) span { animation-direction: reverse; }
+@keyframes code-x { from { transform: translateX(-50%); } to { transform: none; } }
+@keyframes code-y { from { transform: translateY(-50%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .code-pipe span { animation: none; } }
+.tile:not(.screen):is(:fullscreen, .covering)::before,
+.tile:is(:fullscreen, .covering) .code-pipe { display: none; }
+.tile-frame { position: absolute; inset: var(--border); margin: auto; overflow: hidden; border-radius: 6px; background: var(--tile); }
+.tile:not(.screen) > .tile-placeholder { inset: var(--border); border-radius: 6px; }
 .tile-video, .tile-background { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tile-video.mirrored { transform: scaleX(-1); }
 /* Upright phone video: the whole picture, over a blurred copy of itself or on black. */
@@ -182,14 +214,14 @@ input, textarea {
 .tile.look-letterbox .tile-frame { background: #000; }
 .tile-background { transform: scale(1.1); filter: blur(24px) brightness(0.6); }
 .tile-background.mirrored { transform: scale(-1.1, 1.1); }
-.tile-actions { position: absolute; top: 8px; right: 8px; z-index: 1; display: flex; gap: 6px; }
+.tile-actions { position: absolute; top: calc(var(--border) + 6px); right: calc(var(--border) + 6px); z-index: 1; display: flex; gap: 6px; }
 .tile-actions .btn { display: flex; align-items: center; gap: 6px; background: rgb(13 20 23 / 0.85); }
 .tile-badge {
   position: absolute;
-  left: 10px;
-  bottom: 10px;
+  left: calc(var(--border) + 6px);
+  bottom: calc(var(--border) + 6px);
   z-index: 1;
-  max-width: calc(100% - 20px);
+  max-width: calc(100% - var(--border) * 2 - 12px);
   display: flex;
   gap: 8px;
   padding: 3px 10px;
@@ -206,14 +238,15 @@ input, textarea {
   .tile-actions .btn span { display: none; }
 }
 @container (max-width: 260px) {
-  .tile-actions { top: 4px; right: 4px; gap: 4px; }
+  .tile-actions { top: calc(var(--border) + 2px); right: calc(var(--border) + 2px); gap: 4px; }
   .tile-actions .btn { min-height: 30px; padding: 0 7px; }
   .tile-muted span { display: none; }
-  .tile-badge { left: 4px; bottom: 4px; max-width: calc(100% - 8px); padding: 1px 7px; font-size: 12px; }
+  .tile-badge { left: calc(var(--border) + 2px); bottom: calc(var(--border) + 2px); max-width: calc(100% - var(--border) * 2 - 4px); padding: 1px 7px; font-size: 12px; }
 }
 @container (max-width: 130px) {
-  .tile-actions { gap: 2px; }
-  .tile-actions .btn { min-height: 26px; padding: 0 3px; }
+  .tile > * { --rim: 1px; --pipe: 6px; --border: 8px; } /* thinner pipe, so the video stays visible */
+  .tile-actions { gap: 1px; }
+  .tile-actions .btn { min-height: 26px; padding: 0 2px; }
   .tile-badge { font-size: 11px; line-height: 1.3; }
 }
 

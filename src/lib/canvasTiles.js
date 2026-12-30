@@ -1,3 +1,4 @@
+import { drawFrame } from "./canvasFrame.js";
 import { tileLook } from "./tileLook.js";
 
 const COLORS = { tile: "#1b282e", waiting: "#4a4a4a", text: "#e8f0f2", muted: "#ff9a9f" };
@@ -83,22 +84,23 @@ function drawBadge(ctx, tile, box, size) {
   ctx.fillText(label, x + size * 0.7, y + size * 0.9, width - size * 1.4);
 }
 
-function clipTile(ctx, box, color) {
+function clipTile(ctx, box, color, radius = 22) {
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(box.x, box.y, box.width, box.height, 22);
+  ctx.roundRect(box.x, box.y, box.width, box.height, radius);
   ctx.clip();
   ctx.fillStyle = color;
   ctx.fillRect(box.x, box.y, box.width, box.height);
   ctx.textBaseline = "middle";
 }
 
-/** One person: video, or a plain tile with the name while there is no picture. */
-export function drawPersonTile(ctx, tile, video, box, options) {
+/** One person in their own frame: video, or a plain tile with the name while there is no picture. */
+export function drawPersonTile(ctx, tile, video, outerBox, options) {
+  const box = drawFrame(ctx, tile.color, outerBox, options.format);
   const largest = options.format === "9:16" ? 36 : 27; // reels are watched on small screens
   const size = Math.max(16, Math.min(largest, box.height / 12));
   const hasPicture = tile.stream && tile.videoOn && video.videoWidth;
-  clipTile(ctx, box, tile.stream ? COLORS.tile : COLORS.waiting);
+  clipTile(ctx, box, tile.stream ? COLORS.tile : COLORS.waiting, 0);
   if (hasPicture) {
     drawPersonVideo(ctx, tile, video, box, options);
   } else {

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import CodePipe from "./CodePipe.jsx";
 import { ExitFullScreenIcon, FullScreenIcon, MicIcon, MicOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
 import { useFullView } from "../hooks/useFullView.js";
 import { tileLook } from "../lib/tileLook.js";
+import { themeStyle } from "../lib/tileThemes.js";
 
 // Without blur support the phone look quietly becomes "letterbox".
 const CAN_BLUR = Boolean(window.CSS?.supports?.("filter", "blur(1px)"));
@@ -64,10 +66,11 @@ export default function VideoTile({ tile, style, isMain, onSpotlight, onHostMute
   return (
     <section
       ref={tileRef}
-      className={`tile ${isLocal ? "local" : "remote"} look-${look} color-${tile.color} ${isMain ? "main" : ""} ${isCovering ? "covering" : ""}`}
-      style={style}
+      className={`tile ${isLocal ? "local" : "remote"} look-${look} ${isMain ? "main" : ""} ${isCovering ? "covering" : ""}`}
+      style={{ ...style, ...themeStyle(tile.color) }}
       aria-label={name}
     >
+      <CodePipe color={tile.color} />
       {/* Always 16:9: fills the tile, and is as large as possible in full screen. */}
       <div className="tile-frame">
         {hasBackground && (

@@ -25,7 +25,7 @@ export function buildTiles({ meeting, isHost, name, media, fit, landscape }) {
     const stream = meeting.streams[member.id] || null;
     return {
       id: member.id,
-      color, // border color, a different one for each person
+      color, // place in lib/tileThemes.js, a different one for each person
       isLocal: false,
       isHost: member.isHost,
       name: member.name,
@@ -66,5 +66,5 @@ export function buildScreenTile({ meeting, localScreen }) {
 export function buildPlaceholders({ members, invites }) {
   if (members.length > 1) return [];
   const names = invites.length ? invites.slice(0, 5).map((invite) => invite.name) : ["Waiting..."];
-  return names.map((name, i) => ({ id: `waiting-${i}`, name, stream: null, micOn: true, isWaiting: true }));
+  return names.map((name, i) => ({ id: `waiting-${i}`, color: i + 1, name, stream: null, micOn: true, isWaiting: true }));
 }
