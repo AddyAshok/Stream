@@ -1,80 +1,120 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createAudioMixer } from "../lib/audioMix.js";
+import { canCaptureScreen, deviceType } from "../lib/device.js";
 import { createFormatRecorder, recordingType } from "../lib/formatRecorder.js";
+import { createMeetingCanvas } from "../lib/meetingCanvas.js";
 import { pickRecordingScale } from "../lib/pickRecordingSize.js";
+import { captureRoom, WrongTabError } from "../lib/tabCapture.js";
 
 const SLOW_FPS = 20;
 const SLOW_SECONDS = 5;
 
+const UNSUPPORTED = "Is device par full screen recording support nahi hai. Laptop/desktop Chrome ya Edge use karein.";
+const PICK_THIS_TAB = "Is tab ko select karein aur 'Share tab audio' ON rakhein.";
+const canRecordTab = () => canCaptureScreen() && deviceType() !== "mobile";
+
+/** An audio mix with its own AudioContext. */
+function openMix(tracks) {
+  const context = new AudioContext();
+  const mixer = createAudioMixer(context);
+  mixer.sync(tracks);
+  return { track: mixer.track, sync: mixer.sync, close: () => context.close() };
+}
+
 /**
- * Records 16:9, 9:16 or both, with one shared audio mix.
- * draw(ctx, format) paints a frame. onChange gets "16:9", "9:16", "both" or "" (nothing).
+ * Records 16:9 (a capture of this tab, limited to the videos), 9:16 (a canvas) or both.
+ * getStage: the element with the videos. draw(ctx, format) paints a reel frame.
+ * audioTracks: everyone's sound. ownTracks: only mine, which the tab itself does not play.
+ * onChange gets "16:9", "9:16", "both" or "" (nothing).
  */
-export function useRecorder({ draw, quality, reelLimit, audioTracks, isLive, onChange, onSlow, onError }) {
+export function useRecorder({ getStage, draw, quality, reelLimit, audioTracks, ownTracks, isLive, onChange, onSlow, onError }) {
   const [startTimes, setStartTimes] = useState({}); // format -> when it started
   const [starting, setStarting] = useState(false);
+  const [capture, setCapture] = useState(null); // 16:9: { phase: "picking" | "on", isClean }
   const [now, setNow] = useState(0);
   const recorders = useRef(new Map()); // format -> recorder
-  const audio = useRef(null); // { context, mixer }
+  const mixes = useRef(new Map()); // format -> { track, sync, close, tracks() }
   const latest = useRef({});
-  latest.current = { draw, audioTracks, isLive, onChange, onSlow };
+  latest.current = { draw, audioTracks, ownTracks, isLive, onChange, onSlow };
 
   const formats = Object.keys(startTimes);
   const recording = formats.length > 0;
 
   // People joining, leaving or being muted change the mix.
-  useEffect(() => audio.current?.mixer.sync(latest.current.audioTracks));
+  useEffect(() => mixes.current.forEach((mix) => mix.sync(mix.tracks())));
 
   function publish() {
     const active = [...recorders.current.keys()];
     latest.current.onChange(active.length === 2 ? "both" : active[0] || "");
   }
 
+  function closeMix(format) {
+    mixes.current.get(format)?.close();
+    mixes.current.delete(format);
+  }
+
   function onStopped(format) {
     recorders.current.delete(format);
+    closeMix(format);
+    if (format === "16:9") setCapture(null);
     setStartTimes(({ [format]: _, ...rest }) => rest);
-    if (!recorders.current.size) {
-      audio.current?.context.close();
-      audio.current = null;
-    }
     publish();
   }
 
-  /** Formats passed together start at the same moment. */
+  /** The tab's sound has everyone but me. Without tab sound, mix all voices directly instead. */
+  async function openTab() {
+    const tab = await captureRoom(getStage());
+    const tracks = () => (tab.audioTrack ? [tab.audioTrack, ...latest.current.ownTracks] : latest.current.audioTracks);
+    tab.videoTrack.addEventListener("ended", () => stop("16:9")); // the browser's own "Stop sharing"
+    return { source: tab, tracks };
+  }
+
+  async function openReel() {
+    const scale = await pickRecordingScale(quality);
+    const source = createMeetingCanvas("9:16", scale, (ctx) => latest.current.draw(ctx, "9:16"));
+    return { source, tracks: () => latest.current.audioTracks };
+  }
+
+  /** Call from a click. Formats passed together start at the same moment. */
   async function start(wanted) {
     const fresh = wanted.filter((format) => !recorders.current.has(format));
     if (!fresh.length || starting) return;
     if (!recordingType()) return onError("This browser does not support recording. Use Chrome or Edge.");
+    const hasTab = fresh.includes("16:9");
+    if (hasTab && !canRecordTab()) return onError(UNSUPPORTED);
     setStarting(true);
-    const created = [];
+    if (hasTab) setCapture({ phase: "picking" }); // hides the UI before anything is captured
+    const opened = [];
     try {
-      const scale = await pickRecordingScale(quality);
-      if (!latest.current.isLive) return; // the meeting ended during the speed test
-      if (!audio.current) {
-        const context = new AudioContext();
-        audio.current = { context, mixer: createAudioMixer(context) };
-        audio.current.mixer.sync(latest.current.audioTracks);
-      }
-      for (const format of fresh) {
-        const recorder = createFormatRecorder({
-          format,
-          scale,
-          draw: (ctx) => latest.current.draw(ctx, format),
-          audioTrack: audio.current.mixer.track,
-          onStop: () => onStopped(format),
-          onError,
-        });
-        created.push([format, recorder]);
-      }
+      // The tab comes first: the browser only allows it right after the click.
+      if (hasTab) opened.push(["16:9", await openTab()]);
+      if (fresh.includes("9:16")) opened.push(["9:16", await openReel()]);
+      if (!latest.current.isLive) throw new Error("the meeting has ended.");
+      const created = opened.map(([format, { source, tracks }]) => {
+        const mix = { ...openMix(tracks()), tracks };
+        mixes.current.set(format, mix);
+        const options = { format, source, audioTrack: mix.track, onStop: () => onStopped(format), onError };
+        return [format, createFormatRecorder(options)];
+      });
       const at = Date.now();
-      created.forEach(([, recorder]) => recorder.start(at));
-      created.forEach(([format, recorder]) => recorders.current.set(format, recorder));
+      for (const [format, recorder] of created) {
+        recorder.start(at);
+        recorders.current.set(format, recorder);
+      }
+      if (hasTab) setCapture({ phase: "on", isClean: opened[0][1].source.isClean });
       setNow(at);
       setStartTimes((old) => ({ ...old, ...Object.fromEntries(fresh.map((format) => [format, at])) }));
       publish();
     } catch (err) {
-      created.forEach(([, recorder]) => recorder.stop());
-      onError(`Recording did not start: ${err.message}`);
+      fresh.forEach((format) => {
+        recorders.current.delete(format);
+        closeMix(format);
+      });
+      opened.forEach(([, { source }]) => source.stop());
+      if (hasTab) setCapture(null);
+      if (err instanceof WrongTabError) onError(PICK_THIS_TAB);
+      // NotAllowedError: the host closed the browser's dialog.
+      else if (err.name !== "NotAllowedError") onError(`Recording did not start: ${err.message}`);
     } finally {
       setStarting(false);
     }
@@ -95,7 +135,7 @@ export function useRecorder({ draw, quality, reelLimit, audioTracks, isLive, onC
     if (reelDone) stop("9:16");
   }, [reelDone, stop]);
 
-  // Warn once per recording when drawing stays under 20 fps for 5 seconds.
+  // Warn once per reel recording when drawing stays under 20 fps for 5 seconds.
   useEffect(() => {
     if (!recording) return;
     let slowFor = 0;
@@ -104,7 +144,7 @@ export function useRecorder({ draw, quality, reelLimit, audioTracks, isLive, onC
     const id = setInterval(() => {
       const elapsed = (performance.now() - checkedAt) / 1000;
       checkedAt = performance.now();
-      const counts = new Map([...recorders.current].map(([format, r]) => [format, r.frameCount()]));
+      const counts = new Map([...recorders.current].filter(([, r]) => r.frameCount).map(([format, r]) => [format, r.frameCount()]));
       const isSlow = [...counts].some(([f, n]) => before.has(f) && (n - before.get(f)) / elapsed < SLOW_FPS);
       before = counts;
       slowFor = isSlow ? slowFor + elapsed : 0;
@@ -115,5 +155,5 @@ export function useRecorder({ draw, quality, reelLimit, audioTracks, isLive, onC
     return () => clearInterval(id);
   }, [recording, formats.length]);
 
-  return { recording, starting, isRecording: (format) => format in startTimes, seconds, start, stop, stopAll };
+  return { recording, starting, capture, isRecording: (format) => format in startTimes, seconds, start, stop, stopAll };
 }

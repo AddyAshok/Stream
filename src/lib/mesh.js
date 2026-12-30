@@ -108,6 +108,16 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
       }, 10000);
     },
 
+    /** Video frames shown so far, per person: { peerId: count }. */
+    async decodedFrames() {
+      const counts = [...links].map(async ([id, { call }]) => {
+        const stats = await call?.peerConnection?.getStats();
+        const video = [...(stats?.values() || [])].find((s) => s.type === "inbound-rtp" && s.kind === "video");
+        return [id, video?.framesDecoded];
+      });
+      return Object.fromEntries(await Promise.all(counts));
+    },
+
     /** Swaps the outgoing mic track (plain <-> cleaned up) without reconnecting. */
     replaceAudioTrack(track) {
       if (!track) return;

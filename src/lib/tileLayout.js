@@ -7,11 +7,11 @@ const RATIO = 16 / 9;
 /** Largest 16:9 width that fits in a box. */
 const fitWidth = (width, height) => Math.max(0, Math.floor(Math.min(width, height * RATIO)));
 
-/** Fixed column counts: two people side by side, three stacked. Larger groups use the best grid. */
-const FIXED_COLUMNS = { 2: 2, 3: 1 };
+const MIN_SIDE_BY_SIDE = 160; // three across would be too small to see on an upright phone
 
 /**
- * Equal grid. From four people on (or for one), it picks the column count that gives the biggest tiles; on wide screens it prefers
+ * Equal grid. Two or three people sit side by side (three are stacked where
+ * that would be too small); otherwise it picks the column count that gives the biggest tiles; on wide screens it prefers
  * side by side when that is nearly as big. An incomplete last row is centred, never stretched.
  */
 export function gridLayout(count, width, height, gap) {
@@ -23,8 +23,12 @@ export function gridLayout(count, width, height, gap) {
   });
   const biggest = Math.max(...options.map((o) => o.tileWidth));
   const tolerance = width >= height ? 0.89 : 1;
-  const { columns, rows, tileWidth } =
-    options[FIXED_COLUMNS[count] - 1] || options.findLast((o) => o.tileWidth >= biggest * tolerance);
+  const [oneColumn] = options;
+  const oneRow = options[count - 1];
+  let choice = options.findLast((o) => o.tileWidth >= biggest * tolerance);
+  if (count === 2) choice = oneRow;
+  if (count === 3) choice = oneRow.tileWidth >= MIN_SIDE_BY_SIDE ? oneRow : oneColumn;
+  const { columns, rows, tileWidth } = choice;
   const tileHeight = tileWidth / RATIO;
   const top = (height - rows * tileHeight - (rows - 1) * gap) / 2;
 
@@ -65,11 +69,10 @@ function stripOption(count, width, height, gap, header, beside, lines) {
 /**
  * One large main tile (shared screen or spotlight) with the others in an equal-sized strip.
  * header: extra height for the label above a shared screen, so the picture itself stays 16:9.
- * onlyBelow: always put the strip in one row under the main tile (used by the recording).
  */
-export function focusLayout(count, width, height, gap, header = 0, onlyBelow = false) {
-  const options = (onlyBelow ? [false] : [true, false]).flatMap((beside) =>
-    (onlyBelow ? [1] : [1, 2]).map((lines) => stripOption(count, width, height, gap, header, beside, lines)),
+export function focusLayout(count, width, height, gap, header = 0) {
+  const options = [true, false].flatMap((beside) =>
+    [1, 2].map((lines) => stripOption(count, width, height, gap, header, beside, lines)),
   );
   const best = options.reduce((a, b) => (b.score > a.score ? b : a));
   const { beside, perLine, stripWidth, stripHeight, used, mainWidth, mainHeight } = best;

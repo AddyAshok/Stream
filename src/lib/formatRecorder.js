@@ -1,5 +1,4 @@
 import { RECORDING } from "../config.js";
-import { createMeetingCanvas } from "./meetingCanvas.js";
 import { downloadBlob, fileStamp } from "./utils.js";
 
 // H.264 + AAC first: YouTube, Instagram and phones all play it.
@@ -15,27 +14,26 @@ const FILE_PREFIX = { "16:9": "meeting-16x9", "9:16": "reel-9x16" };
 
 export const recordingType = () => MIME_TYPES.find((type) => window.MediaRecorder?.isTypeSupported(type));
 
-/** One recording: its own canvas and MediaRecorder, with the shared audio track. */
-export function createFormatRecorder({ format, scale, draw, audioTrack, onStop, onError }) {
+/** One recording. source: { videoTrack, stop } from the tab capture (16:9) or a canvas (9:16). */
+export function createFormatRecorder({ format, source, audioTrack, onStop, onError }) {
   const mimeType = recordingType();
-  const view = createMeetingCanvas(format, scale, draw);
   const chunks = [];
   let startedAt = 0;
   let recorder;
   try {
-    recorder = new MediaRecorder(new MediaStream([view.videoTrack, audioTrack]), {
+    recorder = new MediaRecorder(new MediaStream([source.videoTrack, audioTrack]), {
       mimeType,
       videoBitsPerSecond: RECORDING.videoBitrate[format],
-      audioBitsPerSecond: RECORDING.audioBitrate,
+      audioBitsPerSecond: RECORDING.audioBitrate[format],
     });
   } catch (err) {
-    view.stop();
+    source.stop();
     throw err;
   }
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   recorder.onerror = () => onError(`The ${format} recording hit an error. Saving what was recorded so far.`);
   recorder.onstop = () => {
-    view.stop();
+    source.stop();
     const type = mimeType.split(";")[0];
     const name = `${FILE_PREFIX[format]}-${fileStamp(new Date(startedAt))}.${type.split("/")[1]}`;
     if (chunks.length) downloadBlob(new Blob(chunks, { type }), name);
@@ -43,13 +41,13 @@ export function createFormatRecorder({ format, scale, draw, audioTrack, onStop, 
   };
 
   return {
-    frameCount: view.frameCount,
+    frameCount: source.frameCount, // canvas only
     start(at) {
       startedAt = at;
       recorder.start(1000); // a chunk every second, so an error does not lose everything
     },
     stop() {
-      if (recorder.state === "inactive") view.stop();
+      if (recorder.state === "inactive") source.stop();
       else recorder.stop();
     },
   };

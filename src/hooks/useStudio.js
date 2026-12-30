@@ -3,26 +3,30 @@ import { drawLayout } from "../lib/drawLayout.js";
 import { createSpeakerMeter } from "../lib/speakerMeter.js";
 import { createVideoPool } from "../lib/videoPool.js";
 
+/** 16:9 is a capture of the room, so its preview always looks like the room. */
+const ROOM_LOOK = { background: { color: "#0d1417" }, transparency: 0, phoneFit: "own", badges: true };
+
 const DEFAULTS = {
   layout: "equal", // or "speaker"
   background: { color: "", image: null },
   transparency: 0,
-  phoneFit: "own", // each phone user's choice, which is "blur" unless they change it
+  phoneFit: "blur",
   badges: true,
 };
 
 /**
- * The look of the recordings: settings plus draw(), which the previews and the recorder share.
+ * The look of the reel: settings plus draw(), which the previews and the reel recording share.
+ * largeId: the person made larger in the reel. spotlightId: the spotlight on my screen.
  * isReady: keep every video open, so a recording has everyone's picture from its first frame.
  * isActive: a preview or a recording is running.
  */
-export function useStudio({ people, screenTile, largeId, isReady, isActive }) {
+export function useStudio({ people, screenTile, largeId, spotlightId, isReady, isActive }) {
   const [settings, setSettings] = useState(DEFAULTS);
   const pool = useRef(null);
   pool.current ??= createVideoPool();
   const meter = useRef(null);
   const latest = useRef({});
-  latest.current = { people, screenTile, largeId, settings };
+  latest.current = { people, screenTile, largeId, spotlightId, settings };
 
   const needsMeter = isActive && settings.layout === "speaker";
   useEffect(() => {
@@ -45,12 +49,13 @@ export function useStudio({ people, screenTile, largeId, isReady, isActive }) {
   /** extra: placeholder tiles that only the preview shows. */
   const draw = useRef((ctx, format, extra = []) => {
     const now = latest.current;
+    const isRoom = format === "16:9";
     const { layout, ...look } = now.settings;
     const speaker = layout === "speaker" ? meter.current?.speakerId() || now.people[0]?.id : "";
     drawLayout(ctx, format, [...now.people, ...extra], {
-      ...look,
+      ...(isRoom ? ROOM_LOOK : look),
       screen: now.screenTile,
-      largeId: now.largeId || speaker,
+      largeId: isRoom ? now.spotlightId : now.largeId || speaker,
       videoFor: pool.current.videoFor,
     });
   }).current;

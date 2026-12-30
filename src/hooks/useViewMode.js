@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from "react";
 const TOOLBAR_IDLE_MS = 3000;
 
 /** Focus mode (UI chhupao), full screen, aur focus mode ka apne aap chhupne wala toolbar. */
-export function useViewMode({ roomRef, onError }) {
-  const [focus, setFocus] = useState(false);
+export function useViewMode({ roomRef, forceFocus, onError }) {
+  const [focusWanted, setFocus] = useState(false);
+  const focus = focusWanted || forceFocus; // 16:9 recording always hides the UI
   const [fullscreen, setFullscreen] = useState(false);
   const [toolbarAwake, setToolbarAwake] = useState(true);
   const exitedByButton = useRef(false);

@@ -26,11 +26,11 @@ const withLarge = (rest, large, index) => [...rest.slice(0, index), large, ...re
 function landscape(count, hasScreen, largeIndex) {
   const [width, height] = FORMATS["16:9"];
   if (hasScreen) {
-    const { main, strip } = focusLayout(count, width, height, LANDSCAPE_GAP, SCREEN_HEADER, true);
+    const { main, strip } = focusLayout(count, width, height, LANDSCAPE_GAP, SCREEN_HEADER);
     return { screen: main, tiles: strip };
   }
   if (largeIndex >= 0 && count > 1) {
-    const { main, strip } = focusLayout(count - 1, width, height, LANDSCAPE_GAP, 0, true);
+    const { main, strip } = focusLayout(count - 1, width, height, LANDSCAPE_GAP);
     return { screen: null, tiles: withLarge(strip, main, largeIndex) };
   }
   return { screen: null, tiles: gridLayout(count, width, height, LANDSCAPE_GAP).tiles };

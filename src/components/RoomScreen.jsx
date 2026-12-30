@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import CaptureBar from "./CaptureBar.jsx";
 import Controls from "./Controls.jsx";
 import HintBar from "./HintBar.jsx";
 import InviteBar from "./InviteBar.jsx";
@@ -11,6 +12,8 @@ import Stage from "./Stage.jsx";
 import { overlayFor } from "./StatusOverlay.jsx";
 import TopBar from "./TopBar.jsx";
 import { useCallTimer } from "../hooks/useCallTimer.js";
+import { useCaptureBox } from "../hooks/useCaptureBox.js";
+import { useKeepPlaying } from "../hooks/useKeepPlaying.js";
 import { useLandscape } from "../hooks/useLandscape.js";
 import { useLeaveWarning } from "../hooks/useLeaveWarning.js";
 import { useLocalMedia } from "../hooks/useLocalMedia.js";
@@ -18,6 +21,7 @@ import { useMeeting } from "../hooks/useMeeting.js";
 import { usePhoneFit } from "../hooks/usePhoneFit.js";
 import { useRecorder } from "../hooks/useRecorder.js";
 import { useScreenShare } from "../hooks/useScreenShare.js";
+import { useSlowVideos } from "../hooks/useSlowVideos.js";
 import { useSpotlight } from "../hooks/useSpotlight.js";
 import { useStudio } from "../hooks/useStudio.js";
 import { useStageHeight } from "../hooks/useStageHeight.js";
@@ -52,7 +56,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   const landscape = useLandscape();
   const nextId = useRef(0);
   const roomRef = useRef(null);
-  const view = useViewMode({ roomRef, onError: setNotice });
+  const stageRef = useRef(null);
   useStageHeight(roomRef);
 
   const addMessage = (message) =>
@@ -84,27 +88,28 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
 
   const people = buildTiles({ meeting, isHost, name, media, fit, landscape });
   const screenTile = buildScreenTile({ meeting, localScreen: screen.screenStream });
-  // The presenter does not see their own screen: showing it would mirror itself endlessly.
-  const tiles = screenTile && !screenTile.isLocal ? [screenTile, ...people] : people;
   const hasSpotlight = people.length > 1 && people.some((t) => t.id === spotlight.spotlightId);
-  const mainId = hasSpotlight ? spotlight.spotlightId : tiles.find((t) => t.isScreen)?.id;
 
-  // Recordings always include the screen, and ignore my spotlight unless I ask for it.
+  // The reel always includes the screen, and ignores my spotlight unless I ask for it.
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const studio = useStudio({
     people,
     screenTile,
     largeId: recordOptions.followSpotlight && hasSpotlight ? spotlight.spotlightId : "",
+    spotlightId: hasSpotlight ? spotlight.spotlightId : "",
     isReady: isHost && isLive,
     isActive: isPreviewOpen || isRecording,
   });
   const heard = screenTile ? [screenTile, ...people] : people;
+  const soundOf = (list) => list.filter((t) => t.audioTrack && !t.hostMuted).map((t) => t.audioTrack);
   const recorder = useRecorder({
+    getStage: () => stageRef.current,
     draw: studio.draw,
     quality: recordOptions.quality,
     reelLimit: recordOptions.reelLimit,
-    audioTracks: heard.filter((t) => t.audioTrack && !t.hostMuted).map((t) => t.audioTrack),
+    audioTracks: soundOf(heard),
+    ownTracks: soundOf(heard.filter((t) => t.isLocal)),
     isLive,
     onChange: (kind) => {
       setIsRecording(Boolean(kind));
@@ -113,6 +118,17 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
     onSlow: () => setNotice("Recording slow ho sakti hai. Ek format band karein."),
     onError: setNotice,
   });
+  const { capture } = recorder;
+  const isCapturing = Boolean(capture);
+  const view = useViewMode({ roomRef, forceFocus: isCapturing, onError: setNotice });
+  const captureBox = useCaptureBox(isCapturing);
+  useKeepPlaying(roomRef, recorder.recording);
+  const slowNames = useSlowVideos({ people, getDecodedFrames: actions.getDecodedFrames, enabled: isHost && isLive });
+
+  // The presenter does not see their own screen, which could mirror itself endlessly. The 16:9
+  // recording films this page, so there it has to be visible.
+  const tiles = screenTile && (!screenTile.isLocal || isCapturing) ? [screenTile, ...people] : people;
+  const mainId = hasSpotlight ? spotlight.spotlightId : tiles.find((t) => t.isScreen)?.id;
   const seconds = useCallTimer(meeting.startedAt, isLive);
   useLeaveWarning(isLive || recorder.recording);
 
@@ -169,7 +185,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   const overlay = overlayFor({ isHost, phase, reason: meeting.reason, status, mediaError: media.error });
 
   return (
-    <div className={`room ${view.focus ? "focus" : ""}`} ref={roomRef}>
+    <div className={`room ${view.focus ? "focus" : ""} ${isCapturing ? "capturing" : ""}`} ref={roomRef}>
       <TopBar
         isHost={isHost}
         status={pillStatus({ isHost, phase, reason: meeting.reason, status })}
@@ -184,6 +200,8 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
         <HintBar storageKey="share-hint-closed">Is browser par screen share support nahi hai. Chrome ya Edge desktop par try karein.</HintBar>
       )}
       {isHost && !isEnded && <InviteBar onInvite={actions.invite} onCopy={copyInvite} />}
+      {capture && <CaptureBar capture={capture} recorder={recorder} isHidden={!capture.isClean && view.toolbarIdle} />}
+      {slowNames.map((slowName) => <p key={slowName} className="banner slow-video" role="status">{slowName} ki video slow hai.</p>)}
       <RequestBar requests={meeting.requests} onApprove={actions.approve} onReject={actions.reject} />
       {!isHost && meeting.recording && <p className="banner" role="alert">This interview is being recorded</p>}
       {notice && (
@@ -193,6 +211,8 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
       )}
       <div className="room-body">
         <Stage
+          stageRef={stageRef}
+          captureBox={captureBox}
           tiles={tiles}
           mainId={mainId}
           note={overlay ? "" : stageNote({ isHost, phase, status, isSharing: screenTile?.isLocal })}

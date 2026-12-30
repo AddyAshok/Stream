@@ -91,7 +91,7 @@ export default function VideoTile({ tile, style, isMain, onSpotlight, onHostMute
         {!micOn && (
           <span className="tile-muted"><MicOffIcon /><span>{hostMuted ? "Muted by interviewer" : "Mic off"}</span></span>
         )}
-        <span className="tile-name">{name}{isLocal && " (You)"}</span>
+        <span className="tile-name">{name}{isLocal && <span className="tile-you"> (You)</span>}</span>
       </p>
     </section>
   );

@@ -22,6 +22,7 @@ export default function PreviewModal({ studio, placeholders, onClose }) {
         <PreviewCanvas title="16:9 (Screen / YouTube)" format="16:9" width={480} height={270} draw={studio.draw} placeholders={placeholders} />
         <PreviewCanvas title="9:16 (Reel / Instagram)" format="9:16" width={270} height={480} draw={studio.draw} placeholders={placeholders} />
       </div>
+      <p className="hint">16:9 records the room as you see it. These settings are for the 9:16 reel.</p>
       <PreviewSettings settings={studio.settings} onChange={studio.change} />
     </dialog>
   );

@@ -59,7 +59,7 @@ function BackgroundSetting({ background, onChange }) {
   );
 }
 
-/** Changes apply to both previews, and to recordings that are already running, at once. */
+/** Look of the 9:16 reel. Changes also apply at once to a reel that is already recording. */
 export default function PreviewSettings({ settings, onChange }) {
   return (
     <div className="preview-settings">
@@ -72,7 +72,7 @@ export default function PreviewSettings({ settings, onChange }) {
       <Choice
         label="Phone tiles"
         value={settings.phoneFit}
-        options={[["own", "Phone's own choice (16:9)"], ["blur", "Blur"], ["letterbox", "Letterbox"], ["crop", "Crop"]]}
+        options={[["blur", "Blur"], ["letterbox", "Letterbox"], ["crop", "Crop"]]}
         onChange={(phoneFit) => onChange({ phoneFit })}
       />
       <BackgroundSetting background={settings.background} onChange={(background) => onChange({ background })} />

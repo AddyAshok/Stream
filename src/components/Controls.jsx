@@ -48,8 +48,8 @@ export default function Controls({ isHost, meeting, media, screen, recorder, vie
         <Toggle on={sharing} onText="Stop sharing" offText="Share screen" disabled={!sharing && !canShare} onClick={sharing ? screen.stop : screen.start} />
       )}
       {isHost && <RecordButtons recorder={recorder} isLive={isLive} canPreview={!disabled} onPreview={onPreview} />}
-      {isHost && <Toggle on={view.focus} onText="Show UI" offText="Hide UI" onClick={view.toggleFocus} />}
-      <Toggle on={view.fullscreen} onText="Exit full screen" offText="Full screen" onClick={view.toggleFullscreen} />
+      {isHost && <Toggle on={view.focus} onText="Show UI" offText="Hide UI" disabled={Boolean(recorder.capture)} onClick={view.toggleFocus} />}
+      <Toggle on={view.fullscreen} onText="Exit full screen" offText="Full screen" disabled={Boolean(recorder.capture)} onClick={view.toggleFullscreen} />
       {deviceType() === "mobile" && !landscape && <PhoneFitMenu fit={fit} onFit={onFit} />}
       {isHost ? (
         <MeetingButton status={status} ready={!disabled && meeting.phase === "joined"} actions={actions} />

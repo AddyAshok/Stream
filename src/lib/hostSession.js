@@ -269,6 +269,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     setScreen: screens.setLocal,
     sendChat: (text) => relayChat(self, text),
     replaceAudioTrack: mesh.replaceAudioTrack,
+    getDecodedFrames: mesh.decodedFrames,
     destroy() {
       mesh.close();
       screens.close();

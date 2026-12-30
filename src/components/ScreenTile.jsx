@@ -19,7 +19,7 @@ export default function ScreenTile({ tile, style, isMain }) {
         <button className="btn small" type="button" onClick={toggle}>{isFull ? "Exit full screen" : "Full screen"}</button>
       </header>
       <div className="screen-body">
-        <video ref={videoRef} autoPlay playsInline muted={tile.hostMuted} />
+        <video ref={videoRef} autoPlay playsInline muted={tile.isLocal || tile.hostMuted} />
         {!tile.stream && <p className="tile-placeholder">Loading the shared screen...</p>}
       </div>
     </section>

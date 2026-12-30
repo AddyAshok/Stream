@@ -20,6 +20,16 @@ export const SCREEN_CONSTRAINTS = {
   systemAudio: "include",
 };
 
+// 16:9 recording: the browser captures this tab.
+export const CAPTURE_CONSTRAINTS = {
+  video: { width: 1920, height: 1080, frameRate: 30 },
+  // The voices are already clean; filtering the tab's sound again would make it mono and dull.
+  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+  preferCurrentTab: true,
+  selfBrowserSurface: "include",
+  systemAudio: "include",
+};
+
 // Automatic clean-up of the outgoing mic (no setting is shown to users).
 export const MIC_PROCESSING = {
   highPassHz: 100,
@@ -32,14 +42,15 @@ export const MAX_PARTICIPANTS = 6; // interviewer ko milakar
 // ---- Call quality ----
 // Har participant ko alag video jaata hai, isliye log badhne par har ek ka bitrate kam hota hai.
 // Index = doosre logon ki ginti - 1.
-export const CALL_VIDEO_BITRATES = [2_500_000, 1_500_000, 1_000_000, 700_000, 500_000];
+export const CALL_VIDEO_BITRATES = [2_500_000, 2_500_000, 2_500_000, 700_000, 500_000];
+export const HALF_SIZE_FROM = 4; // itne ya zyada doosre log hon to camera aadhe size mein jaata hai
 export const VIDEO_CODECS = ["VP9", "VP8"]; // pasand ke order mein
 
 // ---- Recording ----
 export const RECORDING = {
   fps: 30,
-  videoBitrate: { "16:9": 6_000_000, "9:16": 8_000_000 },
-  audioBitrate: 128_000,
+  videoBitrate: { "16:9": 8_000_000, "9:16": 8_000_000 },
+  audioBitrate: { "16:9": 192_000, "9:16": 128_000 },
 };
 
 export const PREVIEW_FPS = 15;

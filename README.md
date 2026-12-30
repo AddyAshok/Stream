@@ -41,12 +41,12 @@ Double-clicking `dist/index.html` does not work; it has to be served.
 
 ### Layout by number of people
 
-The room, the preview and the 16:9 recording follow the same rules. Every frame is 16:9, all frames are the same size, and they resize when someone joins or leaves.
+The room and the 16:9 recording follow the same rules. Every frame is 16:9, all frames are the same size, and they resize when someone joins or leaves.
 
 | People | Layout |
 |---|---|
 | 2 | Side by side, 50/50 |
-| 3 | Stacked in one column, each a third of the height |
+| 3 | Side by side, each a third of the width (stacked on an upright phone, where they would be too small) |
 | 4 to 6 | Equal grid; an incomplete last row is centred |
 
 Laptop video fills its frame, cropped from the centre. On a phone screen everyone fits without scrolling, with chat below the videos. The 9:16 reel is always stacked.
@@ -65,7 +65,7 @@ The video fills its 16:9 frame without any fit mode, on every screen, and the me
 
 ### Full-screen view
 
-Press **Full screen** on any tile (a corner icon on small tiles) to see that person as large as your screen allows, in 16:9. Press Escape or **Exit full screen** to go back. Only your own screen changes, never the recording. If the browser refuses full screen, for example on iPhone, the video fills the page instead.
+Press **Full screen** on any tile (a corner icon on small tiles) to see that person as large as your screen allows, in 16:9. Press Escape or **Exit full screen** to go back. Only your own screen changes. Not available while recording 16:9. If the browser refuses full screen, for example on iPhone, the video fills the page instead.
 
 ### Spotlight and screen share
 
@@ -85,28 +85,46 @@ Only the interviewer can record. Everyone else sees a "being recorded" notice.
 
 | Button | What it records | File |
 |---|---|---|
-| **Record 16:9** | 1920x1080, equal tiles side by side, for YouTube and laptops | `meeting-16x9-YYYY-MM-DD-HHMM` |
+| **Record 16:9** | The videos as they look on the interviewer's screen, up to 1920x1080, for YouTube and laptops | `meeting-16x9-YYYY-MM-DD-HHMM` |
 | **Record 9:16** | 1080x1920, people stacked from top to bottom, for Instagram Reels | `reel-9x16-YYYY-MM-DD-HHMM` |
 | **Record both** | Both, starting at the same moment | both files |
 
 - While recording, each button shows its own timer and stops only its own file. **Stop all** stops both. Ending the meeting saves both.
-- A shared screen takes the main area in 16:9, with people in a strip below it. In 9:16 it takes the top 40%.
+- A shared screen takes the main area in 16:9, with people in a strip. In 9:16 it takes the top 40%.
 - In 9:16, everyone is shown in full over a blurred copy of their video. With 5 or 6 people, the reel uses two columns.
 - Both files have the same sound: everyone's voice, plus screen audio.
 - **Format:** MP4 when the browser can record it (current Chrome and Edge), otherwise WebM.
-- **People > Recording** sets the quality (1080p, 720p or Auto), the reel limit (90 seconds or 3 minutes) and **Record spotlight view**, which makes the person in the interviewer's spotlight larger.
-- **Slow computer:** two recordings at once need a lot of processing power. If drawing stays below 20 frames per second for 5 seconds, a warning appears. Stop one format, or use 720p.
+- **People > Recording** has the reel settings: quality (1080p, 720p or Auto), time limit (90 seconds or 3 minutes) and **Record spotlight view**, which makes the person in the interviewer's spotlight larger.
+- **Slow computer:** two recordings at once need a lot of processing power. If drawing the reel stays below 20 frames per second for 5 seconds, a warning appears. Stop one format, or use 720p for the reel.
+
+### Record 16:9: full-screen capture
+
+1. Press **Record 16:9**. The top bar, chat and buttons disappear, so only the videos are left (focus mode).
+2. The browser asks to share a tab. Choose **this tab** and keep **Share tab audio** on.
+3. Recording starts after about 2 seconds, once the picture has reached full size. Keep the tab active and do not resize the window.
+4. Press **Stop** at the top, or stop sharing from the browser's own bar. The file is saved and the normal screen returns.
+
+- **Sound:** the tab's sound (everyone else) plus your own microphone. If tab audio is off, the app mixes everyone's voices directly, so nobody is missing.
+- **What is in the video:** exactly what the interviewer sees, including the interviewer's own spotlight. In Chrome and Edge 132 or later, the Stop button, toolbar and warnings are on screen but not in the video. In other browsers, anything shown over the videos is recorded too.
+- **Not available while recording:** the buttons on the tiles (mute, spotlight, full screen).
+- **Size:** 1920x1080 on most laptops, slightly smaller in some window shapes.
+- **Browsers:** Chrome or Edge on a laptop or desktop. Phones show a message instead; they can still record 9:16.
+- **Slow video:** if someone's video shows no new picture for 3 seconds, the interviewer sees "<Name> ki video slow hai." The recording continues.
+
+**Record 9:16 works as before.** It is drawn separately, so it does not need tab sharing.
 
 ### Preview
 
 **Preview** shows both formats live, before or during a recording. Press X or Escape to close it.
 
+The 16:9 preview shows the room as it is. The settings change only the 9:16 reel:
+
 - **Layout:** Equal, or Active speaker (the person talking is larger).
 - **Background:** none (black), three colors or your own image, with a transparency slider for the tiles.
-- **Phone tiles:** the phone user's own choice in 16:9 and blur in 9:16 (default), or Blur, Letterbox or Crop for all upright phones in both.
+- **Phone tiles:** Blur (default), Letterbox or Crop for all upright phones.
 - **Name badges:** on or off.
 
-The preview and the recordings use the same layout code (`src/lib/drawLayout.js`), so what you see is what gets recorded. Changes also apply to a recording that is already running. While nobody has joined, gray tiles show who is invited. Settings and the image are not saved after a refresh.
+The preview and the reel use the same layout code (`src/lib/drawLayout.js`), so what you see is what gets recorded. Changes also apply to a reel that is already recording. While nobody has joined, gray tiles show who is invited. Settings and the image are not saved after a refresh.
 
 ### Upload
 
@@ -142,7 +160,7 @@ What this cannot prevent: someone who has an invite link and extracts the host p
 - **Mobile screen share:** not possible in Android browsers; see "Spotlight and screen share".
 - **Recordings are saved locally,** on the interviewer's computer only, and stay in browser memory until they are stopped. If the tab crashes, the recording is lost. Use Chrome or Edge. Some players show the wrong length for `.webm` files.
 - **Allow several downloads:** the first time both files are saved, the browser may ask for permission. Choose Allow.
-- **Upload speed:** everyone sends video directly to everyone else. Six people need about 3 Mbps upload each, and the presenter needs more. With 4 or more people, cameras are sent at 360p.
+- **Upload speed:** everyone sends video directly to everyone else. Cameras are sent at 720p, up to 2.5 Mbps to each person, so with 4 people everyone needs up to 7.5 Mbps upload. With 5 or 6 people, cameras are sent at 360p, about 3 Mbps in total. The presenter needs more.
 - **Lost connections:** after a crash or network loss, a seat becomes free in about 15 seconds.
 - **Invites and notes** are stored in the interviewer's browser. Reopen the room in the same browser.
 
@@ -161,8 +179,9 @@ src/
   lib/tileLayout.js          layout maths for the screen and the recording
   lib/tileLook.js            how phone video sits in its tile
   lib/micProcessor.js        voice clean-up
-  lib/drawLayout.js          one frame of a recording or preview
+  lib/drawLayout.js          one frame of the reel or a preview
   lib/recordLayout.js        where tiles go in 16:9 and 9:16
   lib/canvasTiles.js         draws each tile
-  lib/formatRecorder.js      one recording: canvas, MediaRecorder, download
+  lib/tabCapture.js          16:9 recording: captures the videos in this tab
+  lib/formatRecorder.js      one recording: MediaRecorder and download
 ```

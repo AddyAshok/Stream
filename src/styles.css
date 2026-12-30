@@ -345,6 +345,30 @@ input, textarea {
 .room.focus .controls.idle:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
 .room:fullscreen { background: var(--bg); overflow: auto; }
 
+/* ---- 16:9 recording: only .stage is captured; the bars lie over it and stay out of the video ---- */
+.room.capturing { background: #000; }
+.stage.capture { position: fixed; z-index: 2; isolation: isolate; background: var(--bg); }
+.stage.capture .tile-actions, .stage.capture .tile-you, .stage.capture .screen-header .btn { display: none; }
+/* I see myself mirrored, but the video should show me the right way round. */
+.stage.capture .tile-video.mirrored { transform: none; }
+.stage.capture .tile-background.mirrored { transform: scale(1.1); }
+.room.capturing .banner, .capture-bar { position: relative; z-index: 4; }
+.capture-bar {
+  align-self: center;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px auto;
+  padding: 4px 12px;
+  border-radius: var(--radius);
+  background: rgb(13 20 23 / 0.85);
+  font-size: 14px;
+}
+.capture-bar.idle { opacity: 0; }
+.banner.slow-video { padding: 4px 16px; background: var(--raised); color: var(--warn); font-size: 14px; }
+.room.capturing .controls { z-index: 4; }
+
 /* ---- Phones (upright or sideways): videos fill the first screen, sidebar comes below ---- */
 @media (max-width: 759px), (max-height: 480px) {
   .room { height: auto; min-height: 100dvh; }
