@@ -38,9 +38,11 @@ export const VIDEO_CODECS = ["VP9", "VP8"]; // pasand ke order mein
 // ---- Recording ----
 export const RECORDING = {
   fps: 30,
-  videoBitrate: 6_000_000,
+  videoBitrate: { "16:9": 6_000_000, "9:16": 8_000_000 },
   audioBitrate: 128_000,
 };
+
+export const PREVIEW_FPS = 15;
 
 // ---- Connection ----
 // NAT ke peeche wale users ke liye STUN + free public TURN servers.

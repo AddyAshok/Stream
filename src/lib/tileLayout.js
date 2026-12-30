@@ -61,10 +61,11 @@ function stripOption(count, width, height, gap, header, beside, lines) {
 /**
  * One large main tile (shared screen or spotlight) with the others in an equal-sized strip.
  * header: extra height for the label above a shared screen, so the picture itself stays 16:9.
+ * onlyBelow: always put the strip in one row under the main tile (used by the recording).
  */
-export function focusLayout(count, width, height, gap, header = 0) {
-  const options = [true, false].flatMap((beside) =>
-    [1, 2].map((lines) => stripOption(count, width, height, gap, header, beside, lines)),
+export function focusLayout(count, width, height, gap, header = 0, onlyBelow = false) {
+  const options = (onlyBelow ? [false] : [true, false]).flatMap((beside) =>
+    (onlyBelow ? [1] : [1, 2]).map((lines) => stripOption(count, width, height, gap, header, beside, lines)),
   );
   const best = options.reduce((a, b) => (b.score > a.score ? b : a));
   const { beside, perLine, stripWidth, stripHeight, used, mainWidth, mainHeight } = best;

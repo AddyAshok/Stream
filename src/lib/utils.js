@@ -69,11 +69,11 @@ export function formatDuration(seconds) {
   return `${mm}:${ss}`;
 }
 
-/** Local date-time, file name ke liye: 2026-12-30_21-59-05 */
+/** Local date and time for file names: 2026-12-30-2159 */
 export function fileStamp(date = new Date()) {
   const pad = (n) => String(n).padStart(2, "0");
   const day = [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join("-");
-  return `${day}_${[date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join("-")}`;
+  return `${day}-${pad(date.getHours())}${pad(date.getMinutes())}`;
 }
 
 export function downloadBlob(blob, filename) {

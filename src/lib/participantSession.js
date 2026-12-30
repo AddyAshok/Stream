@@ -48,7 +48,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     clearTimeout(redialTimer);
     clearTimeout(graceTimer);
     closeMedia();
-    setPhase("closed", { reason, members: [], recording: false, presenterId: "" });
+    setPhase("closed", { reason, members: [], recording: "", presenterId: "" });
     setTimeout(() => signaling.destroy(), 500); // "leave" message pahunchne ka time
   }
 
@@ -105,7 +105,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
         startedAt: msg.status === "ongoing" ? Date.now() - msg.elapsed : null,
         selfId,
         members: msg.members,
-        recording: msg.recording === true,
+        recording: msg.recording || "",
         presenterId: msg.presenterId || "",
       });
     } else if (msg.type === "denied") {

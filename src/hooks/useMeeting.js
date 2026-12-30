@@ -9,7 +9,7 @@ const INITIAL = {
   startedAt: null,
   selfId: "",
   members: [],
-  recording: false,
+  recording: "", // "16:9", "9:16", "both" or nothing
   presenterId: "", // who is sharing a screen
   invites: [], // sirf interviewer ke paas
   requests: [], // sirf interviewer ke paas

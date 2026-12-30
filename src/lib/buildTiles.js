@@ -54,3 +54,13 @@ export function buildScreenTile({ meeting, localScreen }) {
     hostMuted: presenter.hostMuted,
   };
 }
+
+/**
+ * Gray tiles for the preview while the interviewer is still alone: the invited people, or one
+ * "Waiting..." tile. Once someone joins, the preview shows exactly who is being recorded.
+ */
+export function buildPlaceholders({ members, invites }) {
+  if (members.length > 1) return [];
+  const names = invites.length ? invites.slice(0, 5).map((invite) => invite.name) : ["Waiting..."];
+  return names.map((name, i) => ({ id: `waiting-${i}`, name, stream: null, micOn: true, isWaiting: true }));
+}

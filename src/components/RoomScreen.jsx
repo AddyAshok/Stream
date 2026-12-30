@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Controls from "./Controls.jsx";
 import InviteBar from "./InviteBar.jsx";
 import PeoplePanel from "./PeoplePanel.jsx";
+import PreviewModal from "./PreviewModal.jsx";
 import RecordingOptions from "./RecordingOptions.jsx";
 import RequestBar from "./RequestBar.jsx";
 import RotateHint from "./RotateHint.jsx";
@@ -17,9 +18,10 @@ import { usePhoneFit } from "../hooks/usePhoneFit.js";
 import { useRecorder } from "../hooks/useRecorder.js";
 import { useScreenShare } from "../hooks/useScreenShare.js";
 import { useSpotlight } from "../hooks/useSpotlight.js";
+import { useStudio } from "../hooks/useStudio.js";
 import { useStageHeight } from "../hooks/useStageHeight.js";
 import { useViewMode } from "../hooks/useViewMode.js";
-import { buildScreenTile, buildTiles } from "../lib/buildTiles.js";
+import { buildPlaceholders, buildScreenTile, buildTiles } from "../lib/buildTiles.js";
 import { inviteLink } from "../lib/utils.js";
 
 /** Top bar ka status. "outside" = meeting chal rahi ho sakti hai, par ye user andar nahi hai. */
@@ -43,9 +45,8 @@ function stageNote({ isHost, phase, status, isSharing }) {
 export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   const [messages, setMessages] = useState([]);
   const [notice, setNotice] = useState("");
-  const [quality, setQuality] = useState("auto");
+  const [recordOptions, setRecordOptions] = useState({ quality: "1080", reelLimit: 90, followSpotlight: false });
   const [fit, setFit] = usePhoneFit();
-  const [recordSpotlight, setRecordSpotlight] = useState(false);
   const nextId = useRef(0);
   const roomRef = useRef(null);
   const view = useViewMode({ roomRef, onError: setNotice });
@@ -85,15 +86,28 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   const hasSpotlight = people.length > 1 && people.some((t) => t.id === spotlight.spotlightId);
   const mainId = hasSpotlight ? spotlight.spotlightId : tiles.find((t) => t.isScreen)?.id;
 
-  // The recording always includes the screen, and ignores my spotlight unless I ask for it.
-  const recordedTiles = screenTile ? [screenTile, ...people] : people;
+  // Recordings always include the screen, and ignore my spotlight unless I ask for it.
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const studio = useStudio({
+    people,
+    screenTile,
+    largeId: recordOptions.followSpotlight && hasSpotlight ? spotlight.spotlightId : "",
+    isReady: isHost && isLive,
+    isActive: isPreviewOpen || isRecording,
+  });
+  const heard = screenTile ? [screenTile, ...people] : people;
   const recorder = useRecorder({
-    tiles: recordedTiles,
-    mainId: recordSpotlight && hasSpotlight ? spotlight.spotlightId : screenTile?.id,
-    quality,
-    audioTracks: recordedTiles.filter((t) => t.audioTrack && !t.hostMuted).map((t) => t.audioTrack),
+    draw: studio.draw,
+    quality: recordOptions.quality,
+    reelLimit: recordOptions.reelLimit,
+    audioTracks: heard.filter((t) => t.audioTrack && !t.hostMuted).map((t) => t.audioTrack),
     isLive,
-    onChange: actions.setRecording,
+    onChange: (kind) => {
+      setIsRecording(Boolean(kind));
+      actions.setRecording(kind);
+    },
+    onSlow: () => setNotice("Recording slow ho sakti hai. Ek format band karein."),
     onError: setNotice,
   });
   const seconds = useCallTimer(meeting.startedAt, isLive);
@@ -125,10 +139,11 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   // Meeting khatam ya chhodi: recording save karo, screen share band karo, UI wapas lao.
   useEffect(() => {
     if (isActive) return;
-    recorder.stop();
+    recorder.stopAll();
+    setIsPreviewOpen(false);
     screen.stop();
     view.exitFocus();
-  }, [isActive, recorder.stop, screen.stop]);
+  }, [isActive, recorder.stopAll, screen.stop]);
 
   function sendChat(text) {
     actions.sendChat(text);
@@ -193,17 +208,18 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
               onRevoke={actions.revoke}
             >
               <RecordingOptions
-                quality={quality}
-                onQuality={setQuality}
-                followSpotlight={recordSpotlight}
-                onFollowSpotlight={setRecordSpotlight}
+                options={recordOptions}
+                onChange={(patch) => setRecordOptions((old) => ({ ...old, ...patch }))}
                 isRecording={recorder.recording || recorder.starting}
               />
             </PeoplePanel>
           }
         />
       </div>
-      <Controls isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} fit={fit} onFit={setFit} />
+      <Controls isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} fit={fit} onFit={setFit} onPreview={() => setIsPreviewOpen(true)} />
+      {isPreviewOpen && (
+        <PreviewModal studio={studio} placeholders={buildPlaceholders(meeting)} onClose={() => setIsPreviewOpen(false)} />
+      )}
     </div>
   );
 }

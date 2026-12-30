@@ -1,14 +1,16 @@
 import { tileLook } from "./tileLook.js";
 
-const COLORS = { tile: "#1b282e", text: "#e8f0f2", muted: "#ff9a9f" };
+const COLORS = { tile: "#1b282e", waiting: "#4a4a4a", text: "#e8f0f2", muted: "#ff9a9f" };
 const font = (size) => `600 ${size}px system-ui, sans-serif`;
+const sizeOf = (source) => [source.videoWidth || source.width, source.videoHeight || source.height];
 
-/** object-fit: cover - fills the box from the centre of the video. */
-function drawCover(ctx, video, { x, y, width, height }) {
-  const scale = Math.max(width / video.videoWidth, height / video.videoHeight);
+/** object-fit: cover - fills the box from the centre of a video or image. */
+export function drawCover(ctx, source, { x, y, width, height }) {
+  const [sourceWidth, sourceHeight] = sizeOf(source);
+  const scale = Math.max(width / sourceWidth, height / sourceHeight);
   const sw = width / scale;
   const sh = height / scale;
-  ctx.drawImage(video, (video.videoWidth - sw) / 2, (video.videoHeight - sh) / 2, sw, sh, x, y, width, height);
+  ctx.drawImage(source, (sourceWidth - sw) / 2, (sourceHeight - sh) / 2, sw, sh, x, y, width, height);
 }
 
 /** object-fit: contain - nothing is cut off. */
@@ -40,12 +42,19 @@ function drawBlurred(ctx, video, box, scratch) {
   ctx.drawImage(scratch, box.x, box.y, box.width, box.height);
 }
 
-/** A person's video in the same look as on the page (see tileLook.js). */
-function drawPerson(ctx, tile, video, box, scratch) {
-  const look = tileLook(tile, { width: video.videoWidth, height: video.videoHeight });
+/** 16:9 matches the page. In a reel, laptop video also gets the blur look so it is never cut. */
+function lookFor(tile, video, { format, phoneFit }) {
+  const fit = phoneFit === "own" ? tile.fit : phoneFit;
+  if (format === "16:9") return tileLook({ ...tile, fit }, { width: video.videoWidth, height: video.videoHeight });
+  if (tile.deviceType !== "mobile") return "blur";
+  return fit === "crop" ? "cover" : fit || "blur";
+}
+
+function drawPersonVideo(ctx, tile, video, box, options) {
+  const look = lookFor(tile, video, options);
   if (look === "cover") return drawCover(ctx, video, box);
   if (look === "blur") {
-    drawBlurred(ctx, video, box, scratch);
+    drawBlurred(ctx, video, box, options.scratch);
   } else {
     ctx.fillStyle = "#000";
     ctx.fillRect(box.x, box.y, box.width, box.height);
@@ -69,41 +78,42 @@ function drawBadge(ctx, tile, box, size) {
   ctx.fillText(label, x + size * 0.7, y + size * 0.9, width - size * 1.4);
 }
 
-/** Height of the label bar above a shared screen, for a given canvas height. */
-export const screenHeader = (canvasHeight) => canvasHeight / 18;
-
-/** The label sits above the shared screen, so it never covers what is being shown. */
-function drawScreen(ctx, tile, video, box, size) {
-  const header = box.height - (box.width * 9) / 16;
-  ctx.font = font(size);
-  ctx.fillStyle = COLORS.text;
-  ctx.textAlign = "left";
-  ctx.fillText(`${tile.name} is sharing their screen`, box.x + size, box.y + header / 2, box.width - size * 2);
-  if (video.videoWidth) drawContain(ctx, video, { ...box, y: box.y + header, height: box.height - header });
-}
-
-/** Draws one tile (person or shared screen) the way it looks on the page. */
-export function drawTile(ctx, tile, video, box, scratch) {
-  const size = Math.max(16, Math.min(27, box.height / 14));
+function clipTile(ctx, box, color) {
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(box.x, box.y, box.width, box.height, size * 0.8);
+  ctx.roundRect(box.x, box.y, box.width, box.height, 22);
   ctx.clip();
-  ctx.fillStyle = COLORS.tile;
+  ctx.fillStyle = color;
   ctx.fillRect(box.x, box.y, box.width, box.height);
   ctx.textBaseline = "middle";
-  if (tile.isScreen) {
-    drawScreen(ctx, tile, video, box, size);
+}
+
+/** One person: video, or a plain tile with the name while there is no picture. */
+export function drawPersonTile(ctx, tile, video, box, options) {
+  const largest = options.format === "9:16" ? 36 : 27; // reels are watched on small screens
+  const size = Math.max(16, Math.min(largest, box.height / 12));
+  const hasPicture = tile.stream && tile.videoOn && video.videoWidth;
+  clipTile(ctx, box, tile.stream ? COLORS.tile : COLORS.waiting);
+  if (hasPicture) {
+    drawPersonVideo(ctx, tile, video, box, options);
   } else {
-    if (tile.stream && tile.videoOn && video.videoWidth) {
-      drawPerson(ctx, tile, video, box, scratch);
-    } else {
-      ctx.fillStyle = COLORS.text;
-      ctx.textAlign = "center";
-      ctx.font = font(size * 2);
-      ctx.fillText(tile.name, box.x + box.width / 2, box.y + box.height / 2, box.width * 0.9);
-    }
-    drawBadge(ctx, tile, box, size);
+    ctx.fillStyle = COLORS.text;
+    ctx.textAlign = "center";
+    ctx.font = font(size * 1.8);
+    ctx.fillText(tile.name, box.x + box.width / 2, box.y + box.height / 2, box.width * 0.9);
   }
+  if (options.badges && !tile.isWaiting) drawBadge(ctx, tile, box, size);
+  ctx.restore();
+}
+
+/** Shared screen, never cropped. The label sits above it, so it covers nothing. */
+export function drawScreenTile(ctx, tile, video, box) {
+  const header = 60;
+  clipTile(ctx, box, COLORS.tile);
+  ctx.font = font(27);
+  ctx.fillStyle = COLORS.text;
+  ctx.textAlign = "left";
+  ctx.fillText(`${tile.name} is sharing their screen`, box.x + 24, box.y + header / 2, box.width - 48);
+  if (video.videoWidth) drawContain(ctx, video, { ...box, y: box.y + header, height: box.height - header });
   ctx.restore();
 }

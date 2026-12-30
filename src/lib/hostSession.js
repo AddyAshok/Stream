@@ -20,7 +20,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   const room = loadRoom(roomId);
   const clients = new Set(); // { conn, id, token, device, deviceType, name, ready, mic, video, screen, seq, requested }
   let online = false;
-  let recording = false;
+  let recording = ""; // "16:9", "9:16", "both" or nothing
   let presenterId = ""; // whoever is sharing a screen; one person at a time
 
   // Time par based seq host ke refresh ke baad bhi hamesha badhta hi hai.
@@ -208,7 +208,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     end() {
       if (room.status !== "ongoing") return;
       room.status = "ended";
-      recording = false;
+      recording = "";
       presenterId = "";
       [...clients].forEach((c) => close(c, "ended"));
       mesh.close();
@@ -256,8 +256,8 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       self.fit = mode;
       publish();
     },
-    setRecording(on) {
-      recording = on;
+    setRecording(kind) {
+      recording = kind;
       publish();
     },
     setScreen: screens.setLocal,

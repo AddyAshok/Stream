@@ -1,4 +1,5 @@
 import { deviceType } from "../lib/device.js";
+import RecordButtons from "./RecordButtons.jsx";
 
 /** Phones only: how my upright video looks to everyone, and in the recording. */
 function PhoneFitMenu({ fit, onFit }) {
@@ -26,7 +27,7 @@ function MeetingButton({ status, ready, actions }) {
 }
 
 /** Control bar. Focus mode mein yahi floating toolbar ban jata hai. */
-export default function Controls({ isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave, fit, onFit }) {
+export default function Controls({ isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave, fit, onFit, onPreview }) {
   const sharing = Boolean(screen.screenStream);
   const { actions, status } = meeting;
   const disabled = !media.stream;
@@ -44,15 +45,7 @@ export default function Controls({ isHost, meeting, media, screen, recorder, vie
       />
       <Toggle on={!media.camOn} tone="off" onText="Turn on camera" offText="Turn off camera" disabled={disabled} onClick={media.toggleCam} />
       <Toggle on={sharing} onText="Stop sharing" offText="Share screen" disabled={!sharing && !canShare} onClick={sharing ? screen.stop : screen.start} />
-      {isHost && (
-        <Toggle
-          on={recorder.recording}
-          onText="Stop recording"
-          offText="Start recording"
-          disabled={!isLive || recorder.starting}
-          onClick={recorder.recording ? recorder.stop : recorder.start}
-        />
-      )}
+      {isHost && <RecordButtons recorder={recorder} isLive={isLive} canPreview={!disabled} onPreview={onPreview} />}
       {isHost && <Toggle on={view.focus} onText="Show UI" offText="Hide UI" onClick={view.toggleFocus} />}
       <Toggle on={view.fullscreen} onText="Exit full screen" offText="Full screen" onClick={view.toggleFullscreen} />
       {deviceType() === "mobile" && <PhoneFitMenu fit={fit} onFit={onFit} />}

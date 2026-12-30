@@ -53,14 +53,40 @@ Double-clicking `dist/index.html` does not work; it has to be served.
 
 Always on, with no setting. The browser's echo cancellation, noise suppression and automatic gain are requested for everyone. The app then removes low rumble (below about 100 Hz) and evens out loud and quiet voices. If a browser does not support part of this, it is skipped silently. **How well noise is removed depends on the browser and the device.** Headphones give the best result.
 
-## Recording and YouTube
+## Recording: 16:9 and 9:16
 
-- The interviewer presses **Start recording**; everyone sees a notice. The file `interview-DATE_TIME.webm` downloads when recording stops or the meeting ends.
-- It contains all tiles, the shared screen if there is one, everyone's voice and the screen audio. Buttons and chat are never recorded.
-- **People > Recording** has two options:
-  - **Quality:** Auto runs a speed test of about a second and picks 1920x1080 or 1280x720. Choosing 1920x1080 on a slow computer can make the recording stutter.
-  - **Record spotlight view:** the recording follows the interviewer's spotlight instead of the equal grid.
-- **Upload to YouTube:** go to <https://studio.youtube.com>, choose **Create > Upload videos** and select the `.webm` file. It is already 16:9, so no conversion is needed. Get everyone's permission before publishing.
+Only the interviewer can record. Everyone else sees a "being recorded" notice.
+
+| Button | What it records | File |
+|---|---|---|
+| **Record 16:9** | 1920x1080, equal tiles side by side, for YouTube and laptops | `meeting-16x9-YYYY-MM-DD-HHMM` |
+| **Record 9:16** | 1080x1920, people stacked from top to bottom, for Instagram Reels | `reel-9x16-YYYY-MM-DD-HHMM` |
+| **Record both** | Both, starting at the same moment | both files |
+
+- While recording, each button shows its own timer and stops only its own file. **Stop all** stops both. Ending the meeting saves both.
+- A shared screen takes the main area in 16:9, with people in a strip below it. In 9:16 it takes the top 40%.
+- In 9:16, laptop video is shown in full over a blurred copy of itself. With 5 or 6 people, the reel uses two columns.
+- Both files have the same sound: everyone's voice, plus screen audio.
+- **Format:** MP4 when the browser can record it (current Chrome and Edge), otherwise WebM.
+- **People > Recording** sets the quality (1080p, 720p or Auto), the reel limit (90 seconds or 3 minutes) and **Record spotlight view**, which makes the person in the interviewer's spotlight larger.
+- **Slow computer:** two recordings at once need a lot of processing power. If drawing stays below 20 frames per second for 5 seconds, a warning appears. Stop one format, or use 720p.
+
+### Preview
+
+**Preview** shows both formats live, before or during a recording. Press X or Escape to close it.
+
+- **Layout:** Equal, or Active speaker (the person talking is larger).
+- **Background:** none (black), three colors or your own image, with a transparency slider for the tiles.
+- **Phone tiles:** the phone user's own choice (blur by default), or Blur, Letterbox or Crop for everyone.
+- **Name badges:** on or off.
+
+The preview and the recordings use the same layout code (`src/lib/drawLayout.js`), so what you see is what gets recorded. Changes also apply to a recording that is already running. While nobody has joined, gray tiles show who is invited. Settings and the image are not saved after a refresh.
+
+### Upload
+
+- **YouTube (16:9 file):** open <https://studio.youtube.com>, choose **Create > Upload videos** and select the file.
+- **Instagram Reels (9:16 file):** send the file to your phone, open Instagram, tap **+ > Reel** and pick it. On a computer, use **Create** on instagram.com. Instagram may not accept WebM; convert it to MP4 first.
+- Get everyone's permission before publishing.
 - To capture with another screen recorder, press **Hide UI**. The buttons disappear when the mouse is still.
 
 ## Testing with a laptop and a phone
@@ -73,7 +99,7 @@ The phone needs HTTPS, so test on the deployed site.
 4. Upright, the phone tile should show a sharp person over a blurred background. Turn the phone sideways: the hint disappears and the video fills the tile without blur.
 5. Share the laptop's screen. On the phone, press **Full screen** above it, then exit.
 6. Press **Spotlight** on the phone. The laptop's view must not change.
-7. Record for a minute, stop, and play the file.
+7. Press **Record both** for a minute, share a screen for part of it, press **Stop all**, and play both files on the laptop and the phone.
 
 Keep the devices apart or use headphones to avoid echo. Try the phone on mobile data as well: that is the harder network case. For a quick check on one computer, use several windows of the same browser.
 
@@ -89,6 +115,7 @@ What this cannot prevent: someone who has an invite link and extracts the host p
 - **TURN server:** `openrelay.metered.ca` was not working when tested on 30 December 2026. Without TURN, some office and mobile networks cannot connect. Put your own server in `ICE` in `src/config.js` and build again.
 - **Mobile screen share:** phone browsers generally cannot share their screen. They can watch one.
 - **Recordings are saved locally,** on the interviewer's computer only, and stay in browser memory until they are stopped. If the tab crashes, the recording is lost. Use Chrome or Edge. Some players show the wrong length for `.webm` files.
+- **Allow several downloads:** the first time both files are saved, the browser may ask for permission. Choose Allow.
 - **Upload speed:** everyone sends video directly to everyone else. Six people need about 3 Mbps upload each, and the presenter needs more. With 4 or more people, cameras are sent at 360p.
 - **Lost connections:** after a crash or network loss, a seat becomes free in about 15 seconds.
 - **Invites and notes** are stored in the interviewer's browser. Reopen the room in the same browser.
@@ -108,5 +135,8 @@ src/
   lib/tileLayout.js          layout maths for the screen and the recording
   lib/tileLook.js            how phone video sits in its tile
   lib/micProcessor.js        voice clean-up
-  lib/meetingCanvas.js       recording picture (canvasTiles.js draws each tile)
+  lib/drawLayout.js          one frame of a recording or preview
+  lib/recordLayout.js        where tiles go in 16:9 and 9:16
+  lib/canvasTiles.js         draws each tile
+  lib/formatRecorder.js      one recording: canvas, MediaRecorder, download
 ```

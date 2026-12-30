@@ -1,7 +1,6 @@
 import { RECORDING } from "../config.js";
 
 const FULL_HD = [1920, 1080];
-const HD = [1280, 720];
 const TEST_FRAMES = 30; // 1 second ka video
 const FAST_ENOUGH_MS = 500; // real-time se 2x tez, taaki call ke liye CPU bache
 const GIVE_UP_MS = 1000;
@@ -17,7 +16,7 @@ async function canEncodeFullHd() {
       codec: "vp09.00.40.08",
       width,
       height,
-      bitrate: RECORDING.videoBitrate,
+      bitrate: RECORDING.videoBitrate["16:9"],
       framerate: RECORDING.fps,
       latencyMode: "realtime",
     });
@@ -37,13 +36,16 @@ async function canEncodeFullHd() {
   }
 }
 
-/** quality: "1080", "720", or "auto" (1080p when this computer can keep up, otherwise 720p). */
-export async function pickRecordingSize(quality) {
-  if (quality === "1080") return FULL_HD;
-  if (quality === "720") return HD;
+/**
+ * Canvas scale for a quality setting: 1 is 1080p, 2/3 is 720p.
+ * "auto" gives 1080p when this computer can keep up.
+ */
+export async function pickRecordingScale(quality) {
+  if (quality === "1080") return 1;
+  if (quality === "720") return 2 / 3;
   try {
-    return (await canEncodeFullHd()) ? FULL_HD : HD;
+    return (await canEncodeFullHd()) ? 1 : 2 / 3;
   } catch {
-    return HD; // browser mein VideoEncoder nahi hai
+    return 2 / 3; // no VideoEncoder in this browser
   }
 }
