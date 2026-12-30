@@ -10,3 +10,16 @@ export const SpotlightIcon = () => <Icon path={STAR} />;
 export const UnspotlightIcon = () => <Icon path={`${STAR}M4 3l16 18`} />;
 export const FullScreenIcon = () => <Icon path="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />;
 export const ExitFullScreenIcon = () => <Icon path="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />;
+
+// Control bar icons, shown on phones.
+const CAMERA = "M3 7h11v10H3zM14 10.5l6-3.5v10l-6-3.5";
+export const CameraIcon = () => <Icon path={CAMERA} />;
+export const CameraOffIcon = () => <Icon path={`${CAMERA}M4 3l16 18`} />;
+export const ShareIcon = () => <Icon path="M3 4h18v12H3zM8 20h8M12 13V7M9 10l3-3 3 3" />;
+export const LeaveIcon = () => <Icon path="M3 13c5-5 13-5 18 0l-2.5 3.5-4-2v-2.5h-5v2.5l-4 2Z" />;
+export const StartIcon = () => <Icon path="M7 5l12 7-12 7Z" />;
+export const RecordIcon = () => <Icon path="M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z" />;
+export const StopIcon = () => <Icon path="M7 7h10v10H7z" />;
+export const PreviewIcon = () => <Icon path="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12ZM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z" />;
+export const HideIcon = () => <Icon path="M4 5h16v14H4zM4 15h16" />;
+export const PhoneIcon = () => <Icon path="M8 3h8v18H8zM11 18h2" />;

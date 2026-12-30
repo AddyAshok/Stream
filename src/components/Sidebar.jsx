@@ -19,6 +19,12 @@ export default function Sidebar({ isHost, roomId, messages, canSend, onSend, cou
     ...(isHost ? [{ id: "notes", label: "Notes", panel: <NotesPanel roomId={roomId} /> }] : []),
   ];
 
+  // On phones the panel is below the videos, so bring it into view. On laptops nothing moves.
+  function openTab(e, id) {
+    setTab(id);
+    e.currentTarget.closest(".sidebar").scrollIntoView({ block: "end", behavior: "smooth" });
+  }
+
   // Tabs ke beech arrow keys se jao.
   function handleKeyDown(e) {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -41,7 +47,7 @@ export default function Sidebar({ isHost, roomId, messages, canSend, onSend, cou
             aria-selected={tab === id}
             aria-controls={`panel-${id}`}
             tabIndex={tab === id ? 0 : -1}
-            onClick={() => setTab(id)}
+            onClick={(e) => openTab(e, id)}
           >
             {label}
           </button>

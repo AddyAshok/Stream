@@ -64,7 +64,7 @@ export default function VideoTile({ tile, style, isMain, onSpotlight, onHostMute
   return (
     <section
       ref={tileRef}
-      className={`tile ${isLocal ? "local" : "remote"} look-${look} ${isMain ? "main" : ""} ${isCovering ? "covering" : ""}`}
+      className={`tile ${isLocal ? "local" : "remote"} look-${look} color-${tile.color} ${isMain ? "main" : ""} ${isCovering ? "covering" : ""}`}
       style={style}
       aria-label={name}
     >

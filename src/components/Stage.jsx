@@ -17,7 +17,7 @@ function gridStyles(tiles, { width, height }) {
       gridTemplateColumns: `repeat(${grid.columns * 2}, ${(grid.tileWidth + GAP) / 2}px)`,
       gridTemplateRows: `repeat(${grid.rows}, ${grid.tileHeight + GAP}px)`,
     },
-    tiles: grid.tiles.map((t) => ({ gridArea: `${t.row} / ${t.column} / auto / span 2`, margin: GAP / 2 })),
+    tiles: grid.tiles.map((t) => ({ gridArea: `${t.row} / ${t.column} / auto / span 2`, margin: GAP / 2, aspectRatio: tiles.length === 2 ? "auto" : undefined })),
   };
 }
 

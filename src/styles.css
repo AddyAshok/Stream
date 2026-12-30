@@ -147,23 +147,34 @@ input, textarea {
 /* Every person's tile is a fixed 16:9 box; laptop video fills it from the centre. */
 .tile:not(.screen) { aspect-ratio: 16 / 9; }
 /*
- * Animated gold border on every participant. A large gradient turns behind the video, and only
+ * Animated border, in a different color for each participant (up to 6). A large gradient turns behind the video, and only
  * its edge shows. Turning it with transform keeps the CPU free for the call and the recording.
  */
 .tile:not(.screen)::before {
   content: "";
   position: absolute;
-  inset: -60%;
-  /* deep gold, warm amber, champagne, ivory, and back to deep gold for a seamless loop */
-  background: conic-gradient(#9a6b12, #e09b2d, #f0d9a8, #fffbec, #f0d9a8, #e09b2d, #9a6b12);
+  /* A square wider than the tile's diagonal, so it covers every edge at any angle and shape. */
+  top: 50%;
+  left: 50%;
+  width: 150cqmax;
+  height: 150cqmax;
+  margin: -75cqmax 0 0 -75cqmax;
+  /* dark, main, light, almost white, and back again for a seamless loop */
+  background: conic-gradient(var(--c1), var(--c2), var(--c3), var(--c4), var(--c3), var(--c2), var(--c1));
   animation: border-turn 6s linear infinite;
   will-change: transform;
 }
+.tile { --border: 5px; --c1: #9a6b12; --c2: #e09b2d; --c3: #f0d9a8; --c4: #fffbec; } /* 1: gold */
+.tile.color-1 { --c1: #0b5d3b; --c2: #1fae6e; --c3: #9be8c4; --c4: #f0fff8; } /* 2: emerald */
+.tile.color-2 { --c1: #8c1c3c; --c2: #e0476f; --c3: #f7b3c5; --c4: #fff3f6; } /* 3: ruby rose */
+.tile.color-3 { --c1: #123c8c; --c2: #3a82f0; --c3: #a9cbfb; --c4: #f2f7ff; } /* 4: sapphire */
+.tile.color-4 { --c1: #4b1d8f; --c2: #9155e8; --c3: #d0b5f8; --c4: #f8f3ff; } /* 5: amethyst */
+.tile.color-5 { --c1: #59636b; --c2: #9fadb8; --c3: #d9e1e7; --c4: #ffffff; } /* 6: platinum */
 @keyframes border-turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .tile:not(.screen)::before { animation: none; } }
 .tile:not(.screen):is(:fullscreen, .covering)::before { display: none; }
-.tile-frame { position: absolute; inset: 3px; margin: auto; overflow: hidden; border-radius: 11px; background: var(--tile); }
-.tile:not(.screen) > .tile-placeholder { inset: 3px; border-radius: 11px; }
+.tile-frame { position: absolute; inset: var(--border); margin: auto; overflow: hidden; border-radius: 9px; background: var(--tile); }
+.tile:not(.screen) > .tile-placeholder { inset: var(--border); border-radius: 9px; }
 .tile-video, .tile-background { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tile-video.mirrored { transform: scaleX(-1); }
 /* Upright phone video: the whole picture, over a blurred copy of itself or on black. */
@@ -339,6 +350,12 @@ input, textarea {
   background: var(--surface);
 }
 
+.controls .icon { display: none; } /* phones only, see below */
+.fit-menu { position: relative; }
+.fit-menu select { border: 0; background: none; color: inherit; font: inherit; }
+.fit-menu option { background: var(--raised); }
+.fit-menu:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* ---- Focus mode: sirf videos, aur mouse/tap par floating toolbar ---- */
 .room.focus { height: 100dvh; }
 .room.focus .topbar, .room.focus .invite, .room.focus .sidebar { display: none; }
@@ -398,13 +415,45 @@ input, textarea {
   .invite { padding: 6px 12px; }
   .invite label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .invite input { flex: 1; }
-  .controls { position: sticky; bottom: 0; z-index: 3; padding: 6px; gap: 6px; }
-  select.btn { text-align: center; text-align-last: center; }
-  .controls .btn { flex: 1 1 22%; min-width: 0; min-height: 40px; padding: 4px; font-size: 12px; line-height: 1.25; }
+  .sidebar { scroll-margin-bottom: 140px; } /* the control bar covers the bottom of the screen */
+  .topbar { flex-wrap: nowrap; }
+  .topbar .role, .topbar .count { display: none; } /* the People tab shows the count */
+  .app-title { font-size: 16px; white-space: nowrap; }
+  .hint-bar { padding: 2px 10px; font-size: 13px; }
+  .hint-bar .btn { min-height: 32px; padding: 2px 10px; }
+
+  /* App-style control bar: an icon with a short label (data-short) instead of the full text. */
+  .controls {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  }
+  .controls .btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 4px 0;
+    border-radius: 12px;
+    font-size: 0; /* hides the full text but keeps it for screen readers */
+  }
+  .controls .btn::after { content: attr(data-short); content: attr(data-short) / ""; font-size: 11px; line-height: 1.2; white-space: nowrap; }
+  .controls .icon { display: block; width: 22px; height: 22px; }
+  .controls .rec { display: none; }
+  .fit-menu select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
   .room.focus .controls { width: calc(100% - 24px); }
 }
 @media (max-height: 480px) {
   .stage { height: calc(100dvh - var(--bars, 140px)); min-height: 150px; }
   .topbar { padding-block: 2px; }
-  .controls .btn { flex: 1 1 0; }
+  .room { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+  .controls { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-block: 4px; }
+  .controls .btn { min-height: 42px; gap: 1px; }
+  .controls .icon { width: 18px; height: 18px; }
 }

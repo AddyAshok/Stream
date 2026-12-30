@@ -2,8 +2,9 @@ import { deviceType } from "./device.js";
 
 /** Member list + streams -> one tile per person, interviewer first. Before joining: only my preview. */
 export function buildTiles({ meeting, isHost, name, media, fit, landscape }) {
-  const localTile = (member) => ({
+  const localTile = (member, color = 0) => ({
     id: "local",
+    color,
     isLocal: true,
     isHost,
     name,
@@ -19,11 +20,12 @@ export function buildTiles({ meeting, isHost, name, media, fit, landscape }) {
   });
   if (!meeting.members.length) return [localTile()];
 
-  return meeting.members.map((member) => {
-    if (member.id === meeting.selfId) return localTile(member);
+  return meeting.members.map((member, color) => {
+    if (member.id === meeting.selfId) return localTile(member, color);
     const stream = meeting.streams[member.id] || null;
     return {
       id: member.id,
+      color, // border color, a different one for each person
       isLocal: false,
       isHost: member.isHost,
       name: member.name,

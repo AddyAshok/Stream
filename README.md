@@ -41,11 +41,11 @@ Double-clicking `dist/index.html` does not work; it has to be served.
 
 ### Layout by number of people
 
-The room and the 16:9 recording follow the same rules. Every frame is 16:9, all frames are the same size, and they resize when someone joins or leaves.
+The room and the 16:9 recording follow the same rules. All frames are the same size, 16:9 with 3 or more people, and they resize when someone joins or leaves.
 
 | People | Layout |
 |---|---|
-| 2 | Side by side, 50/50 |
+| 2 | Side by side (one above the other on an upright phone), each filling half of the area; the sides of laptop video are cropped to fit |
 | 3 | Side by side, each a third of the width (stacked on an upright phone, where they would be too small) |
 | 4 to 6 | Equal grid; an incomplete last row is centred |
 
