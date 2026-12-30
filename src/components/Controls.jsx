@@ -13,9 +13,9 @@ function MeetingButton({ status, ready, actions }) {
 }
 
 /** Control bar. Focus mode mein yahi floating toolbar ban jata hai. */
-export default function Controls({ isHost, meeting, media, screen, recorder, view, isLive, canLeave }) {
+export default function Controls({ isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave }) {
   const sharing = Boolean(screen.screenStream);
-  const { actions, spotlight, status } = meeting;
+  const { actions, status } = meeting;
   const disabled = !media.stream;
   const confirmLeave = () => window.confirm("Are you sure you want to leave the meeting?") && actions.leave();
 
@@ -30,7 +30,7 @@ export default function Controls({ isHost, meeting, media, screen, recorder, vie
         onClick={media.toggleMic}
       />
       <Toggle on={!media.camOn} tone="off" onText="Turn on camera" offText="Turn off camera" disabled={disabled} onClick={media.toggleCam} />
-      <Toggle on={sharing} onText="Stop sharing" offText="Share screen" disabled={disabled} onClick={sharing ? screen.stop : screen.start} />
+      <Toggle on={sharing} onText="Stop sharing" offText="Share screen" disabled={!sharing && !canShare} onClick={sharing ? screen.stop : screen.start} />
       {isHost && (
         <Toggle
           on={recorder.recording}
@@ -40,7 +40,6 @@ export default function Controls({ isHost, meeting, media, screen, recorder, vie
           onClick={recorder.recording ? recorder.stop : recorder.start}
         />
       )}
-      {isHost && <Toggle on={spotlight} onText="Equal tiles" offText="Spotlight host" disabled={!isLive} onClick={() => actions.setSpotlight(!spotlight)} />}
       {isHost && <Toggle on={view.focus} onText="Show UI" offText="Hide UI" onClick={view.toggleFocus} />}
       <Toggle on={view.fullscreen} onText="Exit full screen" offText="Full screen" onClick={view.toggleFullscreen} />
       {isHost ? (

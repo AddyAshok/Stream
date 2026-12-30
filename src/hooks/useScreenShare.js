@@ -1,20 +1,18 @@
 import { useCallback, useRef, useState } from "react";
+import { SCREEN_CONSTRAINTS } from "../config.js";
 
-/** Screen share: call ka video track badalta hai, band hone par camera wapas lagata hai. */
-export function useScreenShare({ cameraStream, replaceVideoTrack, isEnded, onError }) {
+/** Picks a screen, window or tab to share (with audio when offered). Sending happens in screenLinks.js. */
+export function useScreenShare({ canShare, onError }) {
   const [screenStream, setScreenStream] = useState(null);
-  const trackRef = useRef(null);
-  const endedRef = useRef(false);
-  endedRef.current = isEnded;
+  const streamRef = useRef(null);
+  const canShareRef = useRef(canShare);
+  canShareRef.current = canShare;
 
   const stop = useCallback(() => {
-    const track = trackRef.current;
-    if (!track) return;
-    trackRef.current = null;
-    track.stop();
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
     setScreenStream(null);
-    replaceVideoTrack(cameraStream?.getVideoTracks()[0], false);
-  }, [cameraStream, replaceVideoTrack]);
+  }, []);
 
   async function start() {
     if (!navigator.mediaDevices?.getDisplayMedia) {
@@ -22,26 +20,19 @@ export function useScreenShare({ cameraStream, replaceVideoTrack, isEnded, onErr
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
-      const [track] = stream.getVideoTracks();
-      // Picker khula tha tab tak call khatam ho gayi, ya share pehle se chalu hai.
-      if (endedRef.current || trackRef.current) return track.stop();
-      trackRef.current = track;
-      track.addEventListener("ended", stop); // browser ka "Stop sharing" button
+      const stream = await navigator.mediaDevices.getDisplayMedia(SCREEN_CONSTRAINTS);
+      // The meeting may have ended, or someone else may have started, while the picker was open.
+      if (!canShareRef.current || streamRef.current) return stream.getTracks().forEach((t) => t.stop());
+      const [video] = stream.getVideoTracks();
+      video.contentHint = "detail"; // keep text sharp
+      video.addEventListener("ended", stop); // the browser's own "Stop sharing" button
+      streamRef.current = stream;
       setScreenStream(stream);
-      await replaceVideoTrack(track, true);
     } catch (err) {
-      stop();
-      // NotAllowedError = user ne picker cancel kiya, ye error nahi hai.
+      // NotAllowedError means the user closed the picker, which is not an error.
       if (err.name !== "NotAllowedError") onError(`Screen sharing did not start: ${err.message}`);
     }
   }
 
-  /** Nayi call ke liye bhejne wala stream: mic + (screen ya camera). */
-  function getOutgoingStream() {
-    const video = trackRef.current || cameraStream.getVideoTracks()[0];
-    return new MediaStream([...cameraStream.getAudioTracks(), video]);
-  }
-
-  return { screenStream, start, stop, getOutgoingStream };
+  return { screenStream, start, stop };
 }

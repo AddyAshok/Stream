@@ -17,8 +17,8 @@ export function preferVideoCodecs(sdp) {
 }
 
 /**
- * Video sender ki limit participants ki ginti se set karta hai. 4+ log hone par camera
- * aadhe size mein jaata hai (CPU bachane ko); screen share poore size mein, taaki text padha jaye.
+ * Limits the outgoing video by the number of people. With 4 or more, cameras are sent at half
+ * size to save CPU; a shared screen always keeps its full size so text stays readable.
  */
 export async function tuneVideo(peerConnection, remoteCount, isScreen) {
   const sender = peerConnection?.getSenders().find((s) => s.track?.kind === "video");
@@ -26,7 +26,7 @@ export async function tuneVideo(peerConnection, remoteCount, isScreen) {
   if (!params?.encodings?.length) return;
   const step = Math.min(Math.max(remoteCount, 1), CALL_VIDEO_BITRATES.length) - 1;
   params.encodings[0].maxBitrate = CALL_VIDEO_BITRATES[step];
-  params.encodings[0].maxFramerate = isScreen ? 15 : 30;
+  params.encodings[0].maxFramerate = 30;
   params.encodings[0].scaleResolutionDownBy = remoteCount >= 3 && !isScreen ? 2 : 1;
   try {
     await sender.setParameters(params);

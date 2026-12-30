@@ -13,12 +13,11 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
   const pending = new Map(); // peer id -> call jo member list se pehle aa gayi
   let members = [];
   let self = null;
-  let isScreen = false;
 
   const publish = () =>
     onStreams(Object.fromEntries([...links].filter(([, l]) => l.stream).map(([id, l]) => [id, l.stream])));
   const findMember = (id, seq) => members.find((m) => m.id === id && m.seq === seq);
-  const tune = (link) => tuneVideo(link.call?.peerConnection, members.length - 1, isScreen);
+  const tune = (link) => tuneVideo(link.call?.peerConnection, members.length - 1, false);
 
   function drop(id) {
     const link = links.get(id);
@@ -109,17 +108,13 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
       }, 10000);
     },
 
-    /** Screen share: renegotiation ke bina sabko naya video track bhejo. */
-    async replaceVideoTrack(track, screen) {
-      isScreen = screen;
+    /** Swaps the outgoing mic track (plain <-> cleaned up) without reconnecting. */
+    replaceAudioTrack(track) {
       if (!track) return;
-      await Promise.all(
-        [...links.values()].map(async (link) => {
-          const senders = link.call?.peerConnection?.getSenders() || [];
-          await senders.find((s) => s.track?.kind === "video")?.replaceTrack(track);
-          await tune(link);
-        }),
-      );
+      for (const { call } of links.values()) {
+        const senders = call?.peerConnection?.getSenders() || [];
+        senders.find((s) => s.track?.kind === "audio")?.replaceTrack(track).catch(() => {});
+      }
     },
 
     close() {

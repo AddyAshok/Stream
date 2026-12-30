@@ -1,17 +1,12 @@
-import { RECORDING } from "../config.js";
-
-/** Kam frequency ka shor (pankha, hum) kaato aur awaaz ka level barabar karo. */
-function createNoiseFilter(context, destination) {
-  const highPass = new BiquadFilterNode(context, { type: "highpass", frequency: 100 });
-  const compressor = new DynamicsCompressorNode(context, { threshold: -24, ratio: 3 });
-  highPass.connect(compressor).connect(destination);
-  return highPass;
-}
-
-/** Sabka audio ek track mein mix karta hai. sync() se log beech mein aa-ja sakte hain. */
+/**
+ * Mixes everyone's voice and screen-share audio into one track. Voices are already cleaned up
+ * on each sender's side, so here only a limiter stops several speakers from distorting.
+ * sync() lets people join and leave while recording.
+ */
 export function createAudioMixer(context) {
   const destination = context.createMediaStreamDestination();
-  const input = RECORDING.noiseFilter ? createNoiseFilter(context, destination) : destination;
+  const limiter = new DynamicsCompressorNode(context, { threshold: -6, knee: 0, ratio: 20, attack: 0.002 });
+  limiter.connect(destination);
   const sources = new Map(); // audio track -> source node
 
   return {
@@ -25,7 +20,7 @@ export function createAudioMixer(context) {
       for (const track of tracks) {
         if (sources.has(track)) continue;
         const source = context.createMediaStreamSource(new MediaStream([track]));
-        source.connect(input);
+        source.connect(limiter);
         sources.set(track, source);
       }
     },

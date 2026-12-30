@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { MEDIA_CONSTRAINTS } from "../config.js";
+import { createMicProcessor } from "../lib/micProcessor.js";
 
 const ERROR_TEXT = {
   NotAllowedError:
@@ -15,6 +16,7 @@ const ERROR_TEXT = {
  */
 export function useLocalMedia({ enabled, hostMuted }) {
   const [stream, setStream] = useState(null);
+  const [audioTrack, setAudioTrack] = useState(null); // the mic track others hear
   const [error, setError] = useState("");
   const [micWanted, setMicWanted] = useState(true);
   const [camOn, setCamOn] = useState(true);
@@ -28,13 +30,18 @@ export function useLocalMedia({ enabled, hostMuted }) {
     }
     let cancelled = false;
     let media = null;
-    const stopAll = () => media?.getTracks().forEach((t) => t.stop());
+    let stopProcessor = () => {};
+    const stopAll = () => {
+      stopProcessor();
+      media?.getTracks().forEach((t) => t.stop());
+    };
     navigator.mediaDevices
       .getUserMedia(MEDIA_CONSTRAINTS)
       .then((result) => {
         media = result;
-        if (cancelled) stopAll();
-        else setStream(media);
+        if (cancelled) return stopAll();
+        stopProcessor = createMicProcessor(media.getAudioTracks()[0], setAudioTrack);
+        setStream(media);
       })
       .catch((err) => {
         if (!cancelled) setError(ERROR_TEXT[err.name] || `Camera/mic did not start: ${err.message}`);
@@ -43,16 +50,19 @@ export function useLocalMedia({ enabled, hostMuted }) {
       cancelled = true;
       stopAll();
       setStream(null);
+      setAudioTrack(null);
     };
   }, [enabled]);
 
   useEffect(() => {
     stream?.getAudioTracks().forEach((t) => (t.enabled = micOn));
+    if (audioTrack) audioTrack.enabled = micOn;
     stream?.getVideoTracks().forEach((t) => (t.enabled = camOn));
-  }, [stream, micOn, camOn]);
+  }, [stream, audioTrack, micOn, camOn]);
 
   return {
     stream,
+    audioTrack,
     error,
     micOn,
     camOn,

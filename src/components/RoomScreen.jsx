@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Controls from "./Controls.jsx";
 import InviteBar from "./InviteBar.jsx";
 import PeoplePanel from "./PeoplePanel.jsx";
+import RecordingOptions from "./RecordingOptions.jsx";
 import RequestBar from "./RequestBar.jsx";
 import Sidebar from "./Sidebar.jsx";
 import Stage from "./Stage.jsx";
@@ -13,8 +14,10 @@ import { useLocalMedia } from "../hooks/useLocalMedia.js";
 import { useMeeting } from "../hooks/useMeeting.js";
 import { useRecorder } from "../hooks/useRecorder.js";
 import { useScreenShare } from "../hooks/useScreenShare.js";
+import { useSpotlight } from "../hooks/useSpotlight.js";
+import { useStageHeight } from "../hooks/useStageHeight.js";
 import { useViewMode } from "../hooks/useViewMode.js";
-import { buildTiles } from "../lib/buildTiles.js";
+import { buildScreenTile, buildTiles } from "../lib/buildTiles.js";
 import { inviteLink } from "../lib/utils.js";
 
 /** Top bar ka status. "outside" = meeting chal rahi ho sakti hai, par ye user andar nahi hai. */
@@ -25,22 +28,25 @@ function pillStatus({ isHost, phase, reason, status }) {
   return isHost || phase !== "offline" ? status : "waiting";
 }
 
-function stageNote({ isHost, phase, status }) {
+function stageNote({ isHost, phase, status, isSharing }) {
   if (phase === "reconnecting") return "The interviewer lost connection. Reconnecting...";
   if (isHost && status === "waiting") return "The meeting has not started yet. Invite participants, then press Start Meeting.";
   if (!isHost && phase === "lobby") {
     return status === "ongoing" ? "Joining the meeting..." : "You will join automatically when the interviewer starts the meeting.";
   }
-  return "";
+  return isSharing ? "You are sharing your screen" : "";
 }
 
 /** Hooks ko jodta hai aur layout banata hai; asli kaam hooks aur chhote components mein hai. */
 export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   const [messages, setMessages] = useState([]);
   const [notice, setNotice] = useState("");
+  const [quality, setQuality] = useState("auto");
+  const [recordSpotlight, setRecordSpotlight] = useState(false);
   const nextId = useRef(0);
   const roomRef = useRef(null);
   const view = useViewMode({ roomRef, onError: setNotice });
+  useStageHeight(roomRef);
 
   const addMessage = (message) =>
     setMessages((list) => [...list, { ...message, id: nextId.current++ }]);
@@ -50,32 +56,39 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
     isHost,
     token,
     name,
-    getOutgoingStream: () => screen.getOutgoingStream(),
+    getOutgoingStream: () => new MediaStream([media.audioTrack, ...media.stream.getVideoTracks()]),
     onChat: addMessage,
     onToken,
   });
   const { actions, phase, status } = meeting;
   const isInside = ["lobby", "joined", "reconnecting"].includes(phase);
   const isEnded = phase === "closed" || status === "ended";
+  const isActive = isHost ? !isEnded : isInside; // allowed to be here
   const isLive = isInside && status === "ongoing" && meeting.members.length > 0;
 
   // Participant ka camera tabhi chalu hota hai jab interviewer uska invite maan le.
   const media = useLocalMedia({
-    enabled: isHost ? !isEnded : isInside,
+    enabled: isActive,
     hostMuted: Boolean(meeting.members.find((m) => m.id === meeting.selfId)?.hostMuted),
   });
-  const screen = useScreenShare({
-    cameraStream: media.stream,
-    replaceVideoTrack: actions.replaceVideoTrack,
-    isEnded: !media.stream,
-    onError: setNotice,
-  });
-  const videoOn = media.camOn || Boolean(screen.screenStream);
-  const tiles = buildTiles({ meeting, isHost, name, media, screenStream: screen.screenStream, videoOn });
+  const canShare = isLive && Boolean(media.stream) && !meeting.presenterId;
+  const screen = useScreenShare({ canShare, onError: setNotice });
+  const spotlight = useSpotlight(roomId, meeting.presenterId);
 
+  const people = buildTiles({ meeting, isHost, name, media });
+  const screenTile = buildScreenTile({ meeting, localScreen: screen.screenStream });
+  // The presenter does not see their own screen: showing it would mirror itself endlessly.
+  const tiles = screenTile && !screenTile.isLocal ? [screenTile, ...people] : people;
+  const hasSpotlight = people.length > 1 && people.some((t) => t.id === spotlight.spotlightId);
+  const mainId = hasSpotlight ? spotlight.spotlightId : tiles.find((t) => t.isScreen)?.id;
+
+  // The recording always includes the screen, and ignores my spotlight unless I ask for it.
+  const recordedTiles = screenTile ? [screenTile, ...people] : people;
   const recorder = useRecorder({
-    tiles,
-    audioTracks: tiles.filter((t) => t.audioTrack && !t.hostMuted).map((t) => t.audioTrack),
+    tiles: recordedTiles,
+    mainId: recordSpotlight && hasSpotlight ? spotlight.spotlightId : screenTile?.id,
+    quality,
+    audioTracks: recordedTiles.filter((t) => t.audioTrack && !t.hostMuted).map((t) => t.audioTrack),
     isLive,
     onChange: actions.setRecording,
     onError: setNotice,
@@ -86,16 +99,30 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   // Apne mic/camera ki haalat interviewer ko bhejo; wahan se sabko milti hai.
   const isReady = Boolean(media.stream);
   useEffect(() => {
-    actions.setMedia({ ready: isReady, mic: media.micOn, video: videoOn });
-  }, [actions, isReady, media.micOn, videoOn]);
+    actions.setMedia({ ready: isReady, mic: media.micOn, video: media.camOn, screen: Boolean(screen.screenStream) });
+  }, [actions, isReady, media.micOn, media.camOn, screen.screenStream]);
+  useEffect(() => {
+    actions.replaceAudioTrack(media.audioTrack);
+  }, [actions, media.audioTrack]);
+  useEffect(() => {
+    actions.setScreen(screen.screenStream);
+  }, [actions, screen.screenStream]);
+
+  // Two people pressed Share at once: the interviewer's session picked the other one.
+  const lostShare = Boolean(screen.screenStream && screenTile && !screenTile.isLocal);
+  useEffect(() => {
+    if (!lostShare) return;
+    screen.stop();
+    setNotice(`${screenTile.name} is already sharing. You can share when they stop.`);
+  }, [lostShare]);
 
   // Meeting khatam ya chhodi: recording save karo, screen share band karo, UI wapas lao.
   useEffect(() => {
-    if (!isEnded) return;
+    if (isActive) return;
     recorder.stop();
     screen.stop();
     view.exitFocus();
-  }, [isEnded, recorder.stop, screen.stop]);
+  }, [isActive, recorder.stop, screen.stop]);
 
   function sendChat(text) {
     actions.sendChat(text);
@@ -134,10 +161,11 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
       <div className="room-body">
         <Stage
           tiles={tiles}
-          spotlight={isLive && meeting.spotlight}
-          note={overlay ? "" : stageNote({ isHost, phase, status })}
+          mainId={mainId}
+          note={overlay ? "" : stageNote({ isHost, phase, status, isSharing: screenTile?.isLocal })}
           overlay={overlay}
           onRequest={actions.requestAccess}
+          onSpotlight={spotlight.toggle}
           onHostMute={isHost ? actions.setHostMuted : null}
         />
         <Sidebar
@@ -156,11 +184,19 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
               ended={isEnded}
               onCopy={copyInvite}
               onRevoke={actions.revoke}
-            />
+            >
+              <RecordingOptions
+                quality={quality}
+                onQuality={setQuality}
+                followSpotlight={recordSpotlight}
+                onFollowSpotlight={setRecordSpotlight}
+                isRecording={recorder.recording || recorder.starting}
+              />
+            </PeoplePanel>
           }
         />
       </div>
-      <Controls isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canLeave={isInside} />
+      <Controls isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} />
     </div>
   );
 }

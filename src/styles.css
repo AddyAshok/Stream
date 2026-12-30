@@ -123,36 +123,36 @@ input, textarea {
 .count { color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* ---- Videos: 1 se 6 tiles; rows aur columns tileLayout.js se aate hain ---- */
+/* ---- Videos: sizes and positions come from lib/tileLayout.js ---- */
 .stage {
   position: relative;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 5px;
   overflow: hidden;
 }
-.stage-note { padding: 6px 10px; color: var(--warn); text-align: center; }
-.tiles { position: relative; flex: 1; min-height: 0; display: grid; }
+.stage-note { padding: 8px 10px 0; color: var(--warn); text-align: center; }
+.tiles { position: relative; flex: 1; min-height: 0; justify-content: center; align-content: center; }
 .tile {
   position: relative;
-  min-width: 0;
-  min-height: 0;
-  margin: 5px;
+  container-type: size;
   overflow: hidden;
   border-radius: 14px;
   background: var(--tile);
 }
-/* Spotlight mein doosra tile: display:none nahi, taaki uski awaaz chalti rahe. */
-.tile.away { position: absolute; width: 1px; height: 1px; opacity: 0; }
-/* contain: dono tiles mein kuch crop nahi hota, screen share ka text bhi poora dikhta hai. */
-.tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.tile video.mirrored { transform: scaleX(-1); }
+/* cover: every camera fills its 16:9 tile from the centre, without black bars. */
+.tile-video, .tile-fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tile-video.mirrored { transform: scaleX(-1); }
+/* Upright phone video: a 9:16 crop in the middle of the same 16:9 tile (81 / 256 of its width). */
+.tile.portrait .tile-video { width: 31.64%; margin: 0 auto; }
+.tile-actions { position: absolute; top: 8px; right: 8px; z-index: 1; display: flex; gap: 6px; }
+.tile-actions .btn { display: flex; align-items: center; gap: 6px; background: rgb(13 20 23 / 0.85); }
 .tile-badge {
   position: absolute;
   left: 10px;
   bottom: 10px;
+  z-index: 1;
   max-width: calc(100% - 20px);
   display: flex;
   gap: 8px;
@@ -162,9 +162,43 @@ input, textarea {
   font-size: 14px;
 }
 .tile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mic-off { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.tile-mute { position: absolute; top: 8px; right: 8px; z-index: 1; background: rgb(13 20 23 / 0.85); }
-.tile-muted { display: flex; align-items: center; gap: 5px; flex: 0 1 auto; overflow: hidden; white-space: nowrap; color: var(--danger-text); font-weight: 600; }
+.tile-muted { display: flex; align-items: center; gap: 5px; flex: 0 1 auto; overflow: hidden; color: var(--danger-text); font-weight: 600; white-space: nowrap; }
+.icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Small tiles: icons only (the full text stays in aria-label). */
+@container (max-width: 260px) {
+  .tile-actions { top: 4px; right: 4px; gap: 4px; }
+  .tile-actions .btn { min-height: 30px; padding: 0 7px; }
+  .tile-actions .btn span, .tile-muted span { display: none; }
+  .tile-badge { left: 4px; bottom: 4px; max-width: calc(100% - 8px); padding: 1px 7px; font-size: 12px; }
+}
+@container (max-width: 130px) {
+  .tile-actions .btn { min-height: 26px; padding: 0 5px; }
+  .tile-badge { font-size: 11px; line-height: 1.3; }
+}
+
+/* ---- Shared screen ---- */
+.tile.screen { display: flex; flex-direction: column; }
+.screen-header { flex: none; height: 48px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+.screen-label { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.screen-body { position: relative; flex: 1; min-height: 0; }
+.screen-body video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+/* Fallback for browsers without element full screen (iPhone). */
+.tile.screen.covering {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 20;
+  width: 100vw !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  border-radius: 0;
+}
+.tile.screen:fullscreen { border-radius: 0; }
+@container (max-width: 260px) {
+  .screen-header { height: 22px; padding: 3px 6px; }
+  .screen-header .btn { display: none; }
+  .screen-label { font-size: 11px; }
+}
 .tile-placeholder {
   position: absolute;
   inset: 0;
@@ -229,6 +263,12 @@ input, textarea {
 .person { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .person .hint { display: block; }
 
+.recording-options { display: grid; gap: 8px; }
+.recording-options label { color: var(--muted); font-size: 14px; }
+.recording-options .check { display: flex; align-items: center; gap: 8px; min-height: 32px; color: var(--text); }
+.recording-options input { width: 18px; height: 18px; accent-color: var(--accent); }
+.recording-options select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font: inherit; }
+
 /* ---- Controls ---- */
 .controls {
   display: flex;
@@ -256,25 +296,31 @@ input, textarea {
   border-radius: 12px;
   transition: opacity 0.2s;
 }
+/* Clean picture for screen recorders: tile buttons fade out together with the toolbar. */
+.room.focus .tile-actions { transition: opacity 0.2s; }
+.room.focus:has(.controls.idle) .tile-actions:not(:focus-within) { opacity: 0; }
 /* Keyboard se button par ho to toolbar mat chhupao. */
 .room.focus .controls.idle:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
 .room:fullscreen { background: var(--bg); overflow: auto; }
 
-/* ---- Mobile: tiles upar-neeche, sidebar uske neeche, controls hamesha dikhte rahein ---- */
-@media (max-width: 759px) {
+/* ---- Phones (upright or sideways): videos fill the first screen, sidebar comes below ---- */
+@media (max-width: 759px), (max-height: 480px) {
   .room { height: auto; min-height: 100dvh; }
   .room-body { display: flex; flex-direction: column; }
-  .stage {
-    flex: none;
-    height: 58dvh;
-    min-height: 320px;
-  }
+  /* --bars is measured in useStageHeight.js; 46px keeps the Chat tab in sight. */
+  .stage { flex: none; height: calc(100dvh - var(--bars, 200px) - 46px); min-height: 200px; }
   .room.focus .stage { flex: 1; height: auto; min-height: 0; }
   .sidebar { height: 340px; border-left: 0; border-top: 1px solid var(--line); }
-  .invite { flex-wrap: wrap; }
-  .invite label { width: 100%; }
+  .topbar { padding: 6px 12px; }
+  .invite { padding: 6px 12px; }
+  .invite label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .invite input { flex: 1; }
-  .controls { position: sticky; bottom: 0; z-index: 3; padding: 8px; gap: 6px; }
-  .controls .btn { flex: 1 1 22%; padding: 4px; font-size: 12px; line-height: 1.25; }
+  .controls { position: sticky; bottom: 0; z-index: 3; padding: 6px; gap: 6px; }
+  .controls .btn { flex: 1 1 22%; min-height: 40px; padding: 4px; font-size: 12px; line-height: 1.25; }
   .room.focus .controls { width: calc(100% - 24px); }
+}
+@media (max-height: 480px) {
+  .stage { height: calc(100dvh - var(--bars, 140px)); min-height: 150px; }
+  .topbar { padding-block: 2px; }
+  .controls .btn { flex: 1 1 0; }
 }

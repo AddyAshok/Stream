@@ -1,6 +1,8 @@
 import { MAX_CHAT_LENGTH, MAX_PARTICIPANTS } from "../config.js";
 import { createMesh } from "./mesh.js";
 import { loadRoom, saveRoom } from "./roomStore.js";
+import { deviceType } from "./device.js";
+import { createScreenLinks, isScreenCall } from "./screenLinks.js";
 import { createSignaling } from "./signaling.js";
 import { closeWhenDead } from "./watchConnection.js";
 import { cleanName, createId } from "./utils.js";
@@ -15,17 +17,29 @@ import { cleanName, createId } from "./utils.js";
 export function createHostSession({ roomId, name, getOutgoingStream, handlers }) {
   const selfId = `hr-${roomId}`;
   const room = loadRoom(roomId);
-  const clients = new Set(); // { conn, id, token, device, name, ready, mic, video, seq, requested }
+  const clients = new Set(); // { conn, id, token, device, deviceType, name, ready, mic, video, screen, seq, requested }
   let online = false;
   let recording = false;
-  let spotlight = false;
+  let presenterId = ""; // whoever is sharing a screen; one person at a time
 
   // Time par based seq host ke refresh ke baad bhi hamesha badhta hi hai.
   let lastSeq = 0;
   const nextSeq = () => (lastSeq = Math.max(lastSeq + 1, Date.now()));
-  const self = { id: selfId, name, isHost: true, ready: false, mic: true, video: true, hostMuted: false, seq: nextSeq() };
+  const self = {
+    id: selfId,
+    name,
+    isHost: true,
+    deviceType: deviceType(),
+    ready: false,
+    mic: true,
+    video: true,
+    screen: false,
+    hostMuted: false,
+    seq: nextSeq(),
+  };
 
   const mesh = createMesh({ getPeer: () => signaling.peer, getOutgoingStream, onStreams: handlers.onStreams });
+  const screens = createScreenLinks({ getPeer: () => signaling.peer, onScreen: handlers.onScreen });
 
   // ---- State ----
 
@@ -34,7 +48,9 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   const memberList = () => [
     self,
     ...joined().map((c) => ({ ...c, isHost: false, hostMuted: Boolean(findInvite(c.token)?.hostMuted) })),
-  ].map(({ id, name, isHost, mic, video, hostMuted, seq }) => ({ id, name, isHost, mic, video, hostMuted, seq }));
+  ].map(({ id, name, isHost, deviceType: type, mic, video, hostMuted, seq }) => ({
+    id, name, isHost, deviceType: type, mic, video, hostMuted, seq,
+  }));
 
   function send(client, message) {
     if (client.conn.open) client.conn.send(message);
@@ -44,18 +60,22 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   function publish() {
     saveRoom(roomId, room);
     const members = memberList();
+    if (!members.some((m) => m.id === presenterId)) presenterId = "";
     const meeting = {
       type: "meeting",
       status: room.status,
       elapsed: room.startedAt ? Date.now() - room.startedAt : 0,
       recording,
-      spotlight,
+      presenterId,
     };
     for (const c of clients) {
       // Lobby wale ko member list nahi milti, isliye wo kisi se jud nahi sakta.
       if (c.token) send(c, { ...meeting, members: c.seq ? members : [] });
     }
-    if (room.status === "ongoing" && self.ready) mesh.sync(members, selfId);
+    if (room.status === "ongoing" && self.ready) {
+      mesh.sync(members, selfId);
+      screens.sync(members, selfId, presenterId);
+    }
     handlers.onState({
       phase: online ? "joined" : "connecting",
       status: room.status,
@@ -63,7 +83,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       selfId,
       members,
       recording,
-      spotlight,
+      presenterId,
       invites: room.invites.map((invite) => {
         const client = [...clients].find((c) => c.token === invite.token);
         return { ...invite, state: client ? (client.seq ? "joined" : "lobby") : "offline" };
@@ -94,6 +114,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     if (client.token) return;
     client.name = cleanName(msg.name);
     client.device = String(msg.device || "");
+    client.deviceType = msg.deviceType === "mobile" ? "mobile" : "desktop";
     if (room.status === "ended") return close(client, "ended");
     const invite = findInvite(String(msg.token || ""));
     if (!invite) return send(client, { type: "denied" });
@@ -106,6 +127,12 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     client.token = invite.token;
     client.requested = false;
     send(client, { type: "welcome" });
+  }
+
+  /** First come, first served. Only someone inside the meeting can present. */
+  function updatePresenter(person) {
+    if (!person.screen && presenterId === person.id) presenterId = "";
+    if (person.screen && person.seq && !presenterId && room.status === "ongoing") presenterId = person.id;
   }
 
   function relayChat(from, text) {
@@ -129,7 +156,9 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       client.ready = client.ready || msg.ready === true;
       client.mic = msg.mic === true;
       client.video = msg.video === true;
+      client.screen = msg.screen === true;
       admit(client);
+      updatePresenter(client);
     } else if (msg.type === "chat" && client.seq) return relayChat(client, msg.text);
     else return;
     publish();
@@ -151,7 +180,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       publish();
     },
     onUnsupported: () => handlers.onState({ phase: "closed", reason: "unsupported" }),
-    onCall: (call) => mesh.receive(call),
+    onCall: (call) => (isScreenCall(call) ? screens : mesh).receive(call),
     onConnection: handleConnection,
   });
   publish();
@@ -177,9 +206,10 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       if (room.status !== "ongoing") return;
       room.status = "ended";
       recording = false;
-      spotlight = false;
+      presenterId = "";
       [...clients].forEach((c) => close(c, "ended"));
       mesh.close();
+      screens.close();
       publish();
     },
     invite(inviteName) {
@@ -213,8 +243,9 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       invite.hostMuted = on;
       publish();
     },
-    setMedia({ ready, mic, video }) {
-      Object.assign(self, { ready, mic, video });
+    setMedia({ ready, mic, video, screen }) {
+      Object.assign(self, { ready, mic, video, screen });
+      updatePresenter(self);
       if (ready) [...clients].forEach(admit);
       publish();
     },
@@ -222,14 +253,12 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       recording = on;
       publish();
     },
-    setSpotlight(on) {
-      spotlight = on;
-      publish();
-    },
+    setScreen: screens.setLocal,
     sendChat: (text) => relayChat(self, text),
-    replaceVideoTrack: mesh.replaceVideoTrack,
+    replaceAudioTrack: mesh.replaceAudioTrack,
     destroy() {
       mesh.close();
+      screens.close();
       signaling.destroy();
     },
   };

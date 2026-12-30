@@ -10,20 +10,21 @@ const INITIAL = {
   selfId: "",
   members: [],
   recording: false,
-  spotlight: false,
+  presenterId: "", // who is sharing a screen
   invites: [], // sirf interviewer ke paas
   requests: [], // sirf interviewer ke paas
 };
 
 const ACTIONS = [
-  "start", "end", "invite", "revoke", "approve", "reject", "setHostMuted", "setRecording", "setSpotlight",
-  "requestAccess", "leave", "setMedia", "sendChat", "replaceVideoTrack",
+  "start", "end", "invite", "revoke", "approve", "reject", "setHostMuted", "setRecording",
+  "requestAccess", "leave", "setMedia", "sendChat", "setScreen", "replaceAudioTrack",
 ];
 
 /** Role ke hisaab se session banata hai aur uski state React ko deta hai. */
 export function useMeeting({ roomId, isHost, token, name, getOutgoingStream, onChat, onToken }) {
   const [state, setState] = useState(INITIAL);
   const [streams, setStreams] = useState({}); // peer id -> MediaStream
+  const [remoteScreen, setRemoteScreen] = useState(null);
   const session = useRef(null);
 
   // Handlers har render par badalte hain; ref se session ko hamesha latest milta hai.
@@ -40,6 +41,7 @@ export function useMeeting({ roomId, isHost, token, name, getOutgoingStream, onC
       handlers: {
         onState: (patch) => setState((old) => ({ ...old, ...patch })),
         onStreams: setStreams,
+        onScreen: setRemoteScreen,
         onChat: (msg) => latest.current.onChat(msg),
         onToken: (value) => latest.current.onToken(value),
       },
@@ -59,5 +61,5 @@ export function useMeeting({ roomId, isHost, token, name, getOutgoingStream, onC
     () => Object.fromEntries(ACTIONS.map((key) => [key, (...args) => session.current?.[key]?.(...args)])),
     [],
   );
-  return { ...state, streams, actions };
+  return { ...state, streams, remoteScreen, actions };
 }

@@ -37,8 +37,10 @@ async function canEncodeFullHd() {
   }
 }
 
-/** Tez computer par 1080p, warna 720p, taaki recording atke nahi. */
-export async function pickRecordingSize() {
+/** quality: "1080", "720", or "auto" (1080p when this computer can keep up, otherwise 720p). */
+export async function pickRecordingSize(quality) {
+  if (quality === "1080") return FULL_HD;
+  if (quality === "720") return HD;
   try {
     return (await canEncodeFullHd()) ? FULL_HD : HD;
   } catch {

@@ -1,19 +1,16 @@
-/**
- * Member list + streams -> screen aur recording ke tiles (interviewer hamesha pehle).
- * Meeting mein aane se pehle sirf apna preview dikhta hai.
- */
-export function buildTiles({ meeting, isHost, name, media, screenStream, videoOn }) {
+/** Member list + streams -> one tile per person, interviewer first. Before joining: only my preview. */
+export function buildTiles({ meeting, isHost, name, media }) {
   const localTile = (member) => ({
     id: "local",
     isLocal: true,
     isHost,
     name,
-    stream: screenStream || media.stream,
-    audioTrack: media.stream?.getAudioTracks()[0],
+    stream: media.stream,
+    audioTrack: media.audioTrack,
     micOn: media.micOn,
-    videoOn,
+    videoOn: media.camOn,
     hostMuted: Boolean(member?.hostMuted),
-    mirrored: !screenStream,
+    mirrored: true,
   });
   if (!meeting.members.length) return [localTile()];
 
@@ -25,6 +22,7 @@ export function buildTiles({ meeting, isHost, name, media, screenStream, videoOn
       isLocal: false,
       isHost: member.isHost,
       name: member.name,
+      deviceType: member.deviceType,
       stream,
       audioTrack: stream?.getAudioTracks()[0],
       micOn: member.mic && !member.hostMuted,
@@ -33,4 +31,21 @@ export function buildTiles({ meeting, isHost, name, media, screenStream, videoOn
       mirrored: false,
     };
   });
+}
+
+/** Tile for the shared screen, or null. isLocal means I am the one sharing. */
+export function buildScreenTile({ meeting, localScreen }) {
+  const presenter = meeting.members.find((m) => m.id === meeting.presenterId);
+  if (!presenter) return null;
+  const isLocal = presenter.id === meeting.selfId;
+  const stream = isLocal ? localScreen : meeting.remoteScreen;
+  return {
+    id: "screen",
+    isScreen: true,
+    isLocal,
+    name: presenter.name,
+    stream,
+    audioTrack: stream?.getAudioTracks()[0],
+    hostMuted: presenter.hostMuted,
+  };
 }

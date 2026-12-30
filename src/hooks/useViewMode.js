@@ -10,8 +10,13 @@ export function useViewMode({ roomRef, onError }) {
   const exitedByButton = useRef(false);
 
   useEffect(() => {
+    let wasOn = false;
     function onChange() {
-      const on = Boolean(document.fullscreenElement);
+      // The shared screen can be full screen on its own; only the room itself counts here.
+      const isNested = document.fullscreenElement && wasOn;
+      const on = document.fullscreenElement === roomRef.current || Boolean(isNested);
+      if (on === wasOn) return;
+      wasOn = on;
       setFullscreen(on);
       // Full screen mein Escape browser khud kha leta hai (keydown nahi aata),
       // isliye button ke bina bahar aana = Escape, aur UI wapas lao.
@@ -20,7 +25,7 @@ export function useViewMode({ roomRef, onError }) {
     }
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
+  }, [roomRef]);
 
   // Focus mode mein mouse, tap ya keyboard se toolbar dikhao, phir thodi der baad chhupao.
   useEffect(() => {
@@ -50,7 +55,7 @@ export function useViewMode({ roomRef, onError }) {
   // Sirf click handler se chalao: browser user ke click ke bina full screen nahi deta.
   async function toggleFullscreen() {
     try {
-      if (document.fullscreenElement) {
+      if (fullscreen) {
         exitedByButton.current = true;
         await document.exitFullscreen();
       } else {

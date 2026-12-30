@@ -1,5 +1,7 @@
 import { ANSWER_TIMEOUT_MS, HOST_GRACE_MS, RETRY_MS } from "../config.js";
 import { createMesh } from "./mesh.js";
+import { deviceType } from "./device.js";
+import { createScreenLinks, isScreenCall } from "./screenLinks.js";
 import { createSignaling } from "./signaling.js";
 import { deviceId } from "./utils.js";
 import { closeWhenDead } from "./watchConnection.js";
@@ -14,13 +16,21 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
   const hostId = `hr-${roomId}`;
   let conn = null;
   let phase = "connecting";
-  let media = { ready: false, mic: false, video: false };
+  let media = { ready: false, mic: false, video: false, screen: false };
   let closed = false;
   let redialTimer;
   let graceTimer;
 
   const mesh = createMesh({ getPeer: () => signaling.peer, getOutgoingStream, onStreams: handlers.onStreams });
+  const screens = createScreenLinks({ getPeer: () => signaling.peer, onScreen: handlers.onScreen });
   const isInside = () => ["lobby", "joined", "reconnecting"].includes(phase);
+
+  const join = () => send({ type: "join", token, name, device: deviceId(), deviceType: deviceType() });
+
+  function closeMedia() {
+    mesh.close();
+    screens.close();
+  }
 
   function setPhase(next, extra = {}) {
     phase = next;
@@ -36,8 +46,8 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     closed = true;
     clearTimeout(redialTimer);
     clearTimeout(graceTimer);
-    mesh.close();
-    setPhase("closed", { reason, members: [], recording: false });
+    closeMedia();
+    setPhase("closed", { reason, members: [], recording: false, presenterId: "" });
     setTimeout(() => signaling.destroy(), 500); // "leave" message pahunchne ka time
   }
 
@@ -72,7 +82,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       if (next !== conn) return;
       clearTimeout(redialTimer);
       closeWhenDead(next);
-      send({ type: "join", token, name, device: deviceId() });
+      join();
     });
     next.on("data", (msg) => next === conn && !closed && msg && handleMessage(msg));
     next.on("close", () => next === conn && onHostLost());
@@ -87,24 +97,25 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       const selfId = signaling.peer.id;
       const inside = msg.members.some((m) => m.id === selfId);
       mesh.sync(msg.members, selfId);
+      screens.sync(msg.members, selfId, msg.presenterId);
       setPhase(inside ? "joined" : "lobby", {
         status: msg.status,
         startedAt: msg.status === "ongoing" ? Date.now() - msg.elapsed : null,
         selfId,
         members: msg.members,
         recording: msg.recording === true,
-        spotlight: msg.spotlight === true,
+        presenterId: msg.presenterId || "",
       });
     } else if (msg.type === "denied") {
       clearTimeout(graceTimer);
-      mesh.close();
+      closeMedia();
       setPhase("denied");
     } else if (msg.type === "rejected") {
       setPhase("rejected");
     } else if (msg.type === "approved") {
       token = msg.token;
       handlers.onToken(token);
-      send({ type: "join", token, name, device: deviceId() });
+      join();
     } else if (msg.type === "chat") {
       handlers.onChat(msg);
     } else if (msg.type === "closed") {
@@ -117,7 +128,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     // Ye error kisi participant ki call se bhi aa sakta hai; wo mesh khud sambhalta hai.
     onUnavailable: (message) => message.includes(hostId) && !conn?.open && onHostLost(),
     onUnsupported: () => finish("unsupported"),
-    onCall: (call) => mesh.receive(call),
+    onCall: (call) => (isScreenCall(call) ? screens : mesh).receive(call),
     onConnection: (stranger) => stranger.close(), // data sirf interviewer se
   });
 
@@ -135,12 +146,13 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       if (media.ready && isInside()) send({ type: "media", ...media });
     },
     sendChat: (text) => send({ type: "chat", text }),
-    replaceVideoTrack: mesh.replaceVideoTrack,
+    setScreen: screens.setLocal,
+    replaceAudioTrack: mesh.replaceAudioTrack,
     destroy() {
       closed = true;
       clearTimeout(redialTimer);
       clearTimeout(graceTimer);
-      mesh.close();
+      closeMedia();
       signaling.destroy();
     },
   };

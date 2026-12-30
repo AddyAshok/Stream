@@ -7,8 +7,23 @@ export const HOST_PASSWORD = "Real@7777";
 // ---- Camera aur mic ----
 export const MEDIA_CONSTRAINTS = {
   video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
-  // Browser ki apni noise cancellation (host aur candidate dono ke liye).
+  // Browser noise cancellation, for everyone on laptop and phone.
   audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+};
+
+// Screen share. Audio is included when the browser and the chosen tab/screen offer it.
+export const SCREEN_CONSTRAINTS = {
+  video: { frameRate: { ideal: 30 } },
+  // Plain sound for videos and music; restrictOwnAudio keeps meeting voices out of system audio.
+  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true },
+  selfBrowserSurface: "exclude",
+  systemAudio: "include",
+};
+
+// Automatic clean-up of the outgoing mic (no setting is shown to users).
+export const MIC_PROCESSING = {
+  highPassHz: 100,
+  compressor: { threshold: -24, ratio: 3 },
 };
 
 // ---- Meeting ----
@@ -25,7 +40,6 @@ export const RECORDING = {
   fps: 30,
   videoBitrate: 6_000_000,
   audioBitrate: 128_000,
-  noiseFilter: true, // recording mein high-pass filter + halka compressor
 };
 
 // ---- Connection ----

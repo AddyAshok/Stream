@@ -1,10 +1,10 @@
 import { MAX_PARTICIPANTS } from "../config.js";
-import MicOffIcon from "./MicOffIcon.jsx";
+import { MicOffIcon } from "./Icons.jsx";
 
 const INVITE_STATE = { offline: "Not here yet", lobby: "Waiting in the lobby", joined: "In the meeting" };
 
 /** Sabke liye: kaun meeting mein hai. Interviewer ke liye: invites bhi manage karo. */
-export default function PeoplePanel({ isHost, selfId, members, invites, ended, onCopy, onRevoke }) {
+export default function PeoplePanel({ isHost, selfId, members, invites, ended, onCopy, onRevoke, children }) {
   return (
     <div className="people">
       <h2>In the meeting ({members.length}/{MAX_PARTICIPANTS})</h2>
@@ -41,6 +41,7 @@ export default function PeoplePanel({ isHost, selfId, members, invites, ended, o
               </li>
             ))}
           </ul>
+          {children}
         </>
       )}
     </div>

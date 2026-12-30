@@ -8,15 +8,15 @@ import { downloadBlob, fileStamp } from "../lib/utils.js";
 const MIME_TYPES = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
 
 /**
- * Poori meeting (saare tiles + sabka audio) record karke .webm download karta hai.
- * tiles: screen par dikhne wale participants; audioTracks: jinki awaaz record honi hai.
+ * Records the whole meeting layout and everyone's audio, then downloads a .webm file.
+ * tiles + mainId: what to draw; audioTracks: what to hear; quality: see pickRecordingSize.
  */
-export function useRecorder({ tiles, audioTracks, isLive, onChange, onError }) {
+export function useRecorder({ tiles, mainId, quality, audioTracks, isLive, onChange, onError }) {
   const [recording, setRecording] = useState(false);
   const [starting, setStarting] = useState(false);
   const recorderRef = useRef(null);
-  const tilesRef = useRef(tiles);
-  tilesRef.current = tiles;
+  const viewRef = useRef(null);
+  viewRef.current = { tiles, mainId };
   const audioRef = useRef(audioTracks);
   audioRef.current = audioTracks;
   const mixerRef = useRef(null);
@@ -39,9 +39,9 @@ export function useRecorder({ tiles, audioTracks, isLive, onChange, onError }) {
       context.close();
     };
     try {
-      const size = await pickRecordingSize();
+      const size = await pickRecordingSize(quality);
       if (!liveRef.current) return cleanup(); // speed test ke beech call khatam ho gayi
-      view = createMeetingCanvas(() => tilesRef.current, size);
+      view = createMeetingCanvas(() => viewRef.current, size);
       mixerRef.current = createAudioMixer(context);
       mixerRef.current.sync(audioRef.current);
       const recorder = new MediaRecorder(new MediaStream([view.videoTrack, mixerRef.current.track]), {

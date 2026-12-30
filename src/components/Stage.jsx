@@ -1,36 +1,57 @@
 import { useRef } from "react";
-import { useIsLandscape } from "../hooks/useIsLandscape.js";
-import { tileLayout } from "../lib/tileLayout.js";
+import { useElementSize } from "../hooks/useElementSize.js";
+import { focusLayout, gridLayout } from "../lib/tileLayout.js";
+import ScreenTile from "./ScreenTile.jsx";
 import StatusOverlay from "./StatusOverlay.jsx";
 import VideoTile from "./VideoTile.jsx";
 
-/** 1 se 6 tiles ka grid. spotlight = sirf host ka tile. */
-export default function Stage({ tiles, spotlight, note, overlay, onRequest, onHostMute }) {
-  const stageRef = useRef(null);
-  const isLandscape = useIsLandscape(stageRef);
-  const isHidden = (tile) => spotlight && !tile.isHost;
-  const visible = tiles.filter((tile) => !isHidden(tile));
-  const { rows, tracks, cells } = tileLayout(visible.length, isLandscape);
+const GAP = 10;
+const SCREEN_HEADER = 48; // same as .screen-header in styles.css
 
-  function cellStyle(tile) {
-    const cell = cells[visible.indexOf(tile)];
-    return cell && { gridRow: cell.row + 1, gridColumn: `${cell.start + 1} / span ${cell.span}` };
-  }
+/** Equal CSS grid. Columns are half a tile wide so a short last row can be centred. */
+function gridStyles(tiles, { width, height }) {
+  const grid = gridLayout(tiles.length, width, height, GAP);
+  return {
+    container: {
+      display: "grid",
+      gridTemplateColumns: `repeat(${grid.columns * 2}, ${(grid.tileWidth + GAP) / 2}px)`,
+      gridTemplateRows: `repeat(${grid.rows}, ${grid.tileHeight + GAP}px)`,
+    },
+    tiles: grid.tiles.map((t) => ({ gridArea: `${t.row} / ${t.column} / auto / span 2`, margin: GAP / 2 })),
+  };
+}
+
+/** Main tile + strip, placed by the same maths the recording uses. */
+function focusStyles(tiles, mainId, { width, height }) {
+  const header = tiles.find((t) => t.id === mainId).isScreen ? SCREEN_HEADER : 0;
+  const layout = focusLayout(tiles.length - 1, width, height, GAP, header);
+  const place = ({ x, y, width: w, height: h }) => ({ position: "absolute", left: x, top: y, width: w, height: h });
+  let next = 0;
+  return { container: {}, tiles: tiles.map((t) => place(t.id === mainId ? layout.main : layout.strip[next++])) };
+}
+
+/** All tiles stay in one container, so changing layout never restarts a video. */
+export default function Stage({ tiles, mainId, note, overlay, onRequest, onSpotlight, onHostMute }) {
+  const areaRef = useRef(null);
+  const size = useElementSize(areaRef);
+  const styles = mainId ? focusStyles(tiles, mainId, size) : gridStyles(tiles, size);
 
   return (
-    <main className="stage" ref={stageRef}>
+    <main className="stage">
       {note && <p className="stage-note" role="status">{note}</p>}
-      {/* Tiles ke beech ki jagah har tile ke margin se aati hai, taaki har row mein barabar rahe. */}
-      <div className="tiles" style={{ gridTemplate: `repeat(${rows}, minmax(0, 1fr)) / repeat(${tracks}, minmax(0, 1fr))` }}>
-        {tiles.map((tile) => (
-          <VideoTile
-            key={tile.id}
-            tile={tile}
-            hidden={isHidden(tile)}
-            style={cellStyle(tile)}
-            onHostMute={onHostMute && !tile.isLocal ? onHostMute : null}
-          />
-        ))}
+      <div className="tiles" ref={areaRef} style={styles.container}>
+        {tiles.map((tile, i) => {
+          const shared = { tile, style: styles.tiles[i], isMain: tile.id === mainId };
+          if (tile.isScreen) return <ScreenTile key={tile.id} {...shared} />;
+          return (
+            <VideoTile
+              key={tile.id}
+              {...shared}
+              onSpotlight={tiles.length > 1 ? onSpotlight : null}
+              onHostMute={tile.isLocal ? null : onHostMute}
+            />
+          );
+        })}
       </div>
       {overlay && <StatusOverlay overlay={overlay} onRequest={onRequest} />}
     </main>
