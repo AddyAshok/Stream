@@ -4,6 +4,7 @@ import { loadRoom, saveRoom } from "./roomStore.js";
 import { deviceType } from "./device.js";
 import { createScreenLinks, isScreenCall } from "./screenLinks.js";
 import { createSignaling } from "./signaling.js";
+import { cleanFit } from "./tileLook.js";
 import { closeWhenDead } from "./watchConnection.js";
 import { cleanName, createId } from "./utils.js";
 
@@ -30,6 +31,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     name,
     isHost: true,
     deviceType: deviceType(),
+    fit: "blur",
     ready: false,
     mic: true,
     video: true,
@@ -48,8 +50,8 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   const memberList = () => [
     self,
     ...joined().map((c) => ({ ...c, isHost: false, hostMuted: Boolean(findInvite(c.token)?.hostMuted) })),
-  ].map(({ id, name, isHost, deviceType: type, mic, video, hostMuted, seq }) => ({
-    id, name, isHost, deviceType: type, mic, video, hostMuted, seq,
+  ].map(({ id, name, isHost, deviceType: type, fit, mic, video, hostMuted, seq }) => ({
+    id, name, isHost, deviceType: type, fit: cleanFit(fit), mic, video, hostMuted, seq,
   }));
 
   function send(client, message) {
@@ -159,7 +161,8 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       client.screen = msg.screen === true;
       admit(client);
       updatePresenter(client);
-    } else if (msg.type === "chat" && client.seq) return relayChat(client, msg.text);
+    } else if (msg.type === "fit" && client.token) client.fit = cleanFit(msg.mode);
+    else if (msg.type === "chat" && client.seq) return relayChat(client, msg.text);
     else return;
     publish();
   }
@@ -247,6 +250,10 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       Object.assign(self, { ready, mic, video, screen });
       updatePresenter(self);
       if (ready) [...clients].forEach(admit);
+      publish();
+    },
+    setFit(mode) {
+      self.fit = mode;
       publish();
     },
     setRecording(on) {

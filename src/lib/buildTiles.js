@@ -1,10 +1,14 @@
+import { deviceType } from "./device.js";
+
 /** Member list + streams -> one tile per person, interviewer first. Before joining: only my preview. */
-export function buildTiles({ meeting, isHost, name, media }) {
+export function buildTiles({ meeting, isHost, name, media, fit }) {
   const localTile = (member) => ({
     id: "local",
     isLocal: true,
     isHost,
     name,
+    deviceType: deviceType(),
+    fit,
     stream: media.stream,
     audioTrack: media.audioTrack,
     micOn: media.micOn,
@@ -23,6 +27,7 @@ export function buildTiles({ meeting, isHost, name, media }) {
       isHost: member.isHost,
       name: member.name,
       deviceType: member.deviceType,
+      fit: member.fit,
       stream,
       audioTrack: stream?.getAudioTracks()[0],
       micOn: member.mic && !member.hostMuted,

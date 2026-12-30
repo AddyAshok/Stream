@@ -33,7 +33,7 @@ export function createMeetingCanvas(getView, [width, height]) {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { alpha: false });
-  const scratch = Object.assign(document.createElement("canvas"), { width: 32, height: 18 });
+  const scratch = document.createElement("canvas"); // for the blurred phone background
   const gap = width / 120;
   const videos = new Map(); // tile id -> <video>
 

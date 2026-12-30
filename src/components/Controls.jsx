@@ -1,3 +1,16 @@
+import { deviceType } from "../lib/device.js";
+
+/** Phones only: how my upright video looks to everyone, and in the recording. */
+function PhoneFitMenu({ fit, onFit }) {
+  return (
+    <select className="btn" aria-label="My video style" value={fit} onChange={(e) => onFit(e.target.value)}>
+      <option value="blur">Blur</option>
+      <option value="letterbox">Letterbox</option>
+      <option value="crop">Crop</option>
+    </select>
+  );
+}
+
 /** Text badalne wala toggle button: text batata hai ki dabane par kya hoga. */
 function Toggle({ on, onText, offText, tone = "active", ...props }) {
   return <button className={`btn ${on ? tone : ""}`} type="button" {...props}>{on ? onText : offText}</button>;
@@ -13,7 +26,7 @@ function MeetingButton({ status, ready, actions }) {
 }
 
 /** Control bar. Focus mode mein yahi floating toolbar ban jata hai. */
-export default function Controls({ isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave }) {
+export default function Controls({ isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave, fit, onFit }) {
   const sharing = Boolean(screen.screenStream);
   const { actions, status } = meeting;
   const disabled = !media.stream;
@@ -42,6 +55,7 @@ export default function Controls({ isHost, meeting, media, screen, recorder, vie
       )}
       {isHost && <Toggle on={view.focus} onText="Show UI" offText="Hide UI" onClick={view.toggleFocus} />}
       <Toggle on={view.fullscreen} onText="Exit full screen" offText="Full screen" onClick={view.toggleFullscreen} />
+      {deviceType() === "mobile" && <PhoneFitMenu fit={fit} onFit={onFit} />}
       {isHost ? (
         <MeetingButton status={status} ready={!disabled && meeting.phase === "joined"} actions={actions} />
       ) : (

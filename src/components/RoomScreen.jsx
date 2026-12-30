@@ -4,6 +4,7 @@ import InviteBar from "./InviteBar.jsx";
 import PeoplePanel from "./PeoplePanel.jsx";
 import RecordingOptions from "./RecordingOptions.jsx";
 import RequestBar from "./RequestBar.jsx";
+import RotateHint from "./RotateHint.jsx";
 import Sidebar from "./Sidebar.jsx";
 import Stage from "./Stage.jsx";
 import { overlayFor } from "./StatusOverlay.jsx";
@@ -12,6 +13,7 @@ import { useCallTimer } from "../hooks/useCallTimer.js";
 import { useLeaveWarning } from "../hooks/useLeaveWarning.js";
 import { useLocalMedia } from "../hooks/useLocalMedia.js";
 import { useMeeting } from "../hooks/useMeeting.js";
+import { usePhoneFit } from "../hooks/usePhoneFit.js";
 import { useRecorder } from "../hooks/useRecorder.js";
 import { useScreenShare } from "../hooks/useScreenShare.js";
 import { useSpotlight } from "../hooks/useSpotlight.js";
@@ -42,6 +44,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   const [messages, setMessages] = useState([]);
   const [notice, setNotice] = useState("");
   const [quality, setQuality] = useState("auto");
+  const [fit, setFit] = usePhoneFit();
   const [recordSpotlight, setRecordSpotlight] = useState(false);
   const nextId = useRef(0);
   const roomRef = useRef(null);
@@ -75,7 +78,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   const screen = useScreenShare({ canShare, onError: setNotice });
   const spotlight = useSpotlight(roomId, meeting.presenterId);
 
-  const people = buildTiles({ meeting, isHost, name, media });
+  const people = buildTiles({ meeting, isHost, name, media, fit });
   const screenTile = buildScreenTile({ meeting, localScreen: screen.screenStream });
   // The presenter does not see their own screen: showing it would mirror itself endlessly.
   const tiles = screenTile && !screenTile.isLocal ? [screenTile, ...people] : people;
@@ -101,6 +104,9 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   useEffect(() => {
     actions.setMedia({ ready: isReady, mic: media.micOn, video: media.camOn, screen: Boolean(screen.screenStream) });
   }, [actions, isReady, media.micOn, media.camOn, screen.screenStream]);
+  useEffect(() => {
+    actions.setFit(fit);
+  }, [actions, fit]);
   useEffect(() => {
     actions.replaceAudioTrack(media.audioTrack);
   }, [actions, media.audioTrack]);
@@ -150,6 +156,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
         seconds={seconds}
         isRecording={meeting.recording}
       />
+      <RotateHint />
       {isHost && !isEnded && <InviteBar onInvite={actions.invite} onCopy={copyInvite} />}
       <RequestBar requests={meeting.requests} onApprove={actions.approve} onReject={actions.reject} />
       {!isHost && meeting.recording && <p className="banner" role="alert">This interview is being recorded</p>}
@@ -196,7 +203,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
           }
         />
       </div>
-      <Controls isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} />
+      <Controls isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} fit={fit} onFit={setFit} />
     </div>
   );
 }

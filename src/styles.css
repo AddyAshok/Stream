@@ -120,6 +120,8 @@ input, textarea {
 }
 .banner.request { color: var(--text); font-weight: 400; }
 .btn.small { min-height: 36px; padding: 4px 12px; font-size: 14px; }
+.rotate-hint { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 12px; background: var(--raised); font-size: 14px; }
+.room.focus .rotate-hint { display: none; }
 .count { color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -141,11 +143,15 @@ input, textarea {
   border-radius: 14px;
   background: var(--tile);
 }
-/* cover: every camera fills its 16:9 tile from the centre, without black bars. */
-.tile-video, .tile-fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Every person's tile is a fixed 16:9 box; laptop video fills it from the centre. */
+.tile:not(.screen) { aspect-ratio: 16 / 9; }
+.tile-video, .tile-background { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tile-video.mirrored { transform: scaleX(-1); }
-/* Upright phone video: a 9:16 crop in the middle of the same 16:9 tile (81 / 256 of its width). */
-.tile.portrait .tile-video { width: 31.64%; margin: 0 auto; }
+/* Upright phone video: the whole picture, over a blurred copy of itself or on black. */
+.tile.look-blur .tile-video, .tile.look-letterbox .tile-video { object-fit: contain; }
+.tile.look-letterbox { background: #000; }
+.tile-background { transform: scale(1.1); filter: blur(24px) brightness(0.6); }
+.tile-background.mirrored { transform: scale(-1.1, 1.1); }
 .tile-actions { position: absolute; top: 8px; right: 8px; z-index: 1; display: flex; gap: 6px; }
 .tile-actions .btn { display: flex; align-items: center; gap: 6px; background: rgb(13 20 23 / 0.85); }
 .tile-badge {
@@ -316,7 +322,8 @@ input, textarea {
   .invite label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .invite input { flex: 1; }
   .controls { position: sticky; bottom: 0; z-index: 3; padding: 6px; gap: 6px; }
-  .controls .btn { flex: 1 1 22%; min-height: 40px; padding: 4px; font-size: 12px; line-height: 1.25; }
+  select.btn { text-align: center; text-align-last: center; }
+  .controls .btn { flex: 1 1 22%; min-width: 0; min-height: 40px; padding: 4px; font-size: 12px; line-height: 1.25; }
   .room.focus .controls { width: calc(100% - 24px); }
 }
 @media (max-height: 480px) {

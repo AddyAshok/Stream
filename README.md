@@ -40,7 +40,10 @@ Double-clicking `dist/index.html` does not work; it has to be served.
 ## Layout, spotlight and screen share
 
 - **Equal grid:** every tile is 16:9 and exactly the same size. Laptop video fills its tile, cropped from the centre. An incomplete last row is centred.
-- **Phones:** upright phone video is shown as a 9:16 crop inside the same 16:9 tile, with a soft blurred background at the sides. On a phone screen everyone fits without scrolling; chat is below the videos.
+- **Phones:** upright phone video is shown in full, never cut, in the middle of the same 16:9 tile, over a blurred copy of itself (the default). A phone held sideways fills the tile. Browsers that cannot blur show it on black instead.
+- **Phone video style:** phone users have a small menu in the controls: **Blur** (default), **Letterbox** (on black) or **Crop** (fills the tile, cuts top and bottom). The choice is remembered on that phone, and everyone and the recording see the same look.
+- **Turn-sideways hint:** a phone held upright shows a small banner suggesting landscape. It hides when the phone is turned; closing it with X hides it for the session.
+- **Phone screens:** on a phone screen everyone fits without scrolling; chat is below the videos.
 - **Spotlight** (on every tile) makes one person large and moves the others to a strip. It is personal: only your own view changes. **Unspotlight** goes back to the grid.
 - **Share screen:** one person at a time. Everyone else sees the screen large, with "<Name> is sharing their screen", and the presenter's camera stays in the strip. The presenter sees the normal grid. The grid returns when sharing stops.
 - **Full screen** above the shared screen works on desktop and mobile. On iPhone it fills the page instead of using the browser's full screen mode.
@@ -67,7 +70,7 @@ The phone needs HTTPS, so test on the deployed site.
 1. **Laptop:** open the site, log in, create a room and allow camera and mic. Create one invite and send that link to the phone.
 2. **Phone:** open the link in Chrome (Android) or Safari (iPhone), enter a name and wait in the lobby.
 3. **Laptop:** press **Start Meeting**. Both tiles should be the same size.
-4. Turn the phone sideways and back. The layout should adapt without scrolling.
+4. Upright, the phone tile should show a sharp person over a blurred background. Turn the phone sideways: the hint disappears and the video fills the tile without blur.
 5. Share the laptop's screen. On the phone, press **Full screen** above it, then exit.
 6. Press **Spotlight** on the phone. The laptop's view must not change.
 7. Record for a minute, stop, and play the file.
@@ -103,6 +106,7 @@ src/
   lib/mesh.js                camera and mic between everyone
   lib/screenLinks.js         screen share connections
   lib/tileLayout.js          layout maths for the screen and the recording
+  lib/tileLook.js            how phone video sits in its tile
   lib/micProcessor.js        voice clean-up
   lib/meetingCanvas.js       recording picture (canvasTiles.js draws each tile)
 ```

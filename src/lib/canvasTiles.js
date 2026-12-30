@@ -1,3 +1,5 @@
+import { tileLook } from "./tileLook.js";
+
 const COLORS = { tile: "#1b282e", text: "#e8f0f2", muted: "#ff9a9f" };
 const font = (size) => `600 ${size}px system-ui, sans-serif`;
 
@@ -9,7 +11,7 @@ function drawCover(ctx, video, { x, y, width, height }) {
   ctx.drawImage(video, (video.videoWidth - sw) / 2, (video.videoHeight - sh) / 2, sw, sh, x, y, width, height);
 }
 
-/** object-fit: contain - used for shared screens, where nothing may be cut off. */
+/** object-fit: contain - nothing is cut off. */
 function drawContain(ctx, video, { x, y, width, height }) {
   const scale = Math.min(width / video.videoWidth, height / video.videoHeight);
   const w = video.videoWidth * scale;
@@ -17,21 +19,38 @@ function drawContain(ctx, video, { x, y, width, height }) {
   ctx.drawImage(video, x + (width - w) / 2, y + (height - h) / 2, w, h);
 }
 
-/** Tiny darkened copy of the video; scaling it back up is a very cheap blur. */
-export function drawSoftFill(canvas, video) {
-  const { width, height } = canvas;
-  const ctx = canvas.getContext("2d");
-  drawCover(ctx, video, { x: 0, y: 0, width, height });
-  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
-  ctx.fillRect(0, 0, width, height);
+/**
+ * Blurred, darkened copy filling the tile: blur(24px) brightness(0.6), scale(1.1), as on screen.
+ * It is drawn at quarter size with a quarter of the blur, which looks the same but costs far
+ * less per frame. Without canvas filters (older Safari), a tiny copy scaled up looks similar.
+ */
+function drawBlurred(ctx, video, box, scratch) {
+  const layer = scratch.getContext("2d", { alpha: false });
+  const canFilter = "filter" in layer;
+  const shrink = canFilter ? 4 : box.width / 32;
+  const width = Math.round(box.width / shrink);
+  const height = Math.round(box.height / shrink);
+  if (scratch.width !== width || scratch.height !== height) Object.assign(scratch, { width, height });
+  if (canFilter) layer.filter = `blur(${24 / shrink}px) brightness(0.6)`;
+  drawCover(layer, video, { x: -width * 0.05, y: -height * 0.05, width: width * 1.1, height: height * 1.1 });
+  if (!canFilter) {
+    layer.fillStyle = "rgba(0, 0, 0, 0.4)";
+    layer.fillRect(0, 0, width, height);
+  }
+  ctx.drawImage(scratch, box.x, box.y, box.width, box.height);
 }
 
-/** Phone video: 9:16 crop in the middle, with a soft blurred copy filling the sides. */
-function drawPortrait(ctx, video, box, scratch) {
-  drawSoftFill(scratch, video);
-  ctx.drawImage(scratch, box.x, box.y, box.width, box.height);
-  const width = (box.height * 9) / 16;
-  drawCover(ctx, video, { ...box, x: box.x + (box.width - width) / 2, width });
+/** A person's video in the same look as on the page (see tileLook.js). */
+function drawPerson(ctx, tile, video, box, scratch) {
+  const look = tileLook(tile, { width: video.videoWidth, height: video.videoHeight });
+  if (look === "cover") return drawCover(ctx, video, box);
+  if (look === "blur") {
+    drawBlurred(ctx, video, box, scratch);
+  } else {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(box.x, box.y, box.width, box.height);
+  }
+  drawContain(ctx, video, box);
 }
 
 function drawBadge(ctx, tile, box, size) {
@@ -77,8 +96,7 @@ export function drawTile(ctx, tile, video, box, scratch) {
     drawScreen(ctx, tile, video, box, size);
   } else {
     if (tile.stream && tile.videoOn && video.videoWidth) {
-      if (video.videoHeight > video.videoWidth) drawPortrait(ctx, video, box, scratch);
-      else drawCover(ctx, video, box);
+      drawPerson(ctx, tile, video, box, scratch);
     } else {
       ctx.fillStyle = COLORS.text;
       ctx.textAlign = "center";

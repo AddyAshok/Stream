@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { MicIcon, MicOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
-import TileFill from "./TileFill.jsx";
+import { tileLook } from "../lib/tileLook.js";
+
+// Without blur support the phone look quietly becomes "letterbox".
+const CAN_BLUR = Boolean(window.CSS?.supports?.("filter", "blur(1px)"));
 
 /** Host mute and personal spotlight. The text is hidden on small tiles, the icon stays. */
 function TileActions({ tile, isMain, onSpotlight, onHostMute }) {
@@ -35,22 +38,27 @@ function TileActions({ tile, isMain, onSpotlight, onHostMute }) {
 
 /** One person: 16:9 tile with name badge, mic state and actions. */
 export default function VideoTile({ tile, style, isMain, onSpotlight, onHostMute }) {
-  const { stream, name, micOn, videoOn, hostMuted, isLocal, mirrored, deviceType } = tile;
+  const { stream, name, micOn, videoOn, hostMuted, isLocal, mirrored } = tile;
   const videoRef = useRef(null);
+  const backgroundRef = useRef(null);
   const [size, setSize] = useState(null);
-  // Phones usually send upright video. Until the first frame arrives, go by the device type.
-  const isPortrait = size ? size.height > size.width : deviceType === "mobile";
+  const look = tileLook(tile, size, CAN_BLUR);
+  const hasBackground = look === "blur" && Boolean(stream) && videoOn;
   const readSize = (e) => setSize({ width: e.target.videoWidth, height: e.target.videoHeight });
   // srcObject is not a React prop, so set it through the ref.
   useEffect(() => {
     videoRef.current.srcObject = stream;
   }, [stream]);
+  useEffect(() => {
+    if (hasBackground) backgroundRef.current.srcObject = stream;
+  }, [hasBackground, stream]);
   const mirror = mirrored ? "mirrored" : "";
 
   return (
-    <section className={`tile ${isLocal ? "local" : "remote"} ${isPortrait ? "portrait" : ""} ${isMain ? "main" : ""}`} style={style} aria-label={name}>
-      {/* Upright video gets a 9:16 crop; a blurred copy fills the sides instead of black bars. */}
-      {isPortrait && stream && videoOn && <TileFill videoRef={videoRef} />}
+    <section className={`tile ${isLocal ? "local" : "remote"} look-${look} ${isMain ? "main" : ""}`} style={style} aria-label={name}>
+      {hasBackground && (
+        <video ref={backgroundRef} className={`tile-background ${mirror}`} autoPlay playsInline muted aria-hidden="true" />
+      )}
       {/* hostMuted is also silenced here, so a modified app cannot get around the mute. */}
       <video
         ref={videoRef}
