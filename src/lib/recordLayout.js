@@ -4,6 +4,7 @@ import { focusLayout, gridLayout } from "./tileLayout.js";
 export const FORMATS = { "16:9": [1920, 1080], "9:16": [1080, 1920] };
 
 const LANDSCAPE_GAP = 16;
+const PAIR_INSET = 14; // the room makes two people's frames slightly smaller; the 16:9 preview matches
 const REEL_GAP = 8;
 const SCREEN_HEADER = 60; // room for the "... is sharing their screen" label
 
@@ -33,7 +34,10 @@ function landscape(count, hasScreen, largeIndex) {
     const { main, strip } = focusLayout(count - 1, width, height, LANDSCAPE_GAP);
     return { screen: null, tiles: withLarge(strip, main, largeIndex) };
   }
-  return { screen: null, tiles: gridLayout(count, width, height, LANDSCAPE_GAP).tiles };
+  const { tiles } = gridLayout(count, width, height, LANDSCAPE_GAP);
+  if (count !== 2) return { screen: null, tiles };
+  const smaller = (t) => ({ ...t, x: t.x + PAIR_INSET, y: t.y + PAIR_INSET, width: t.width - PAIR_INSET * 2, height: t.height - PAIR_INSET * 2 });
+  return { screen: null, tiles: tiles.map(smaller) };
 }
 
 function reel(count, hasScreen, largeIndex) {

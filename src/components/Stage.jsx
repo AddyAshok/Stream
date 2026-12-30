@@ -6,18 +6,21 @@ import StatusOverlay from "./StatusOverlay.jsx";
 import VideoTile from "./VideoTile.jsx";
 
 const GAP = 10;
+const PAIR_SMALLER = 20; // with two people, each frame is this much narrower and shorter than its half
 const SCREEN_HEADER = 48; // same as .screen-header in styles.css
 
 /** Equal CSS grid. Columns are half a tile wide so a short last row can be centred. */
 function gridStyles(tiles, { width, height }) {
   const grid = gridLayout(tiles.length, width, height, GAP);
+  const isPair = tiles.length === 2;
+  const margin = GAP / 2 + (isPair ? PAIR_SMALLER / 2 : 0);
   return {
     container: {
       display: "grid",
       gridTemplateColumns: `repeat(${grid.columns * 2}, ${(grid.tileWidth + GAP) / 2}px)`,
       gridTemplateRows: `repeat(${grid.rows}, ${grid.tileHeight + GAP}px)`,
     },
-    tiles: grid.tiles.map((t) => ({ gridArea: `${t.row} / ${t.column} / auto / span 2`, margin: GAP / 2, aspectRatio: tiles.length === 2 ? "auto" : undefined })),
+    tiles: grid.tiles.map((t) => ({ gridArea: `${t.row} / ${t.column} / auto / span 2`, margin, aspectRatio: isPair ? "auto" : undefined })),
   };
 }
 
