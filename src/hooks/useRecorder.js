@@ -1,49 +1,65 @@
 import { useCallback, useRef, useState } from "react";
-import { downloadBlob } from "../lib/utils.js";
+import { RECORDING } from "../config.js";
+import { mixAudio } from "../lib/audioMix.js";
+import { createMeetingCanvas } from "../lib/meetingCanvas.js";
+import { pickRecordingSize } from "../lib/pickRecordingSize.js";
+import { downloadBlob, fileStamp } from "../lib/utils.js";
 
 const MIME_TYPES = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
 
-/** Remote video + dono ka mixed audio record karke .webm download karta hai. */
-export function useRecorder({ localStream, remoteStream, roomId, onChange, onError }) {
+/**
+ * Poori meeting (dono tiles + dono ka audio) record karke .webm download karta hai.
+ * tiles: screen par dikhne wale participants; audioStreams: [local mic, remote].
+ */
+export function useRecorder({ tiles, audioStreams, isLive, onChange, onError }) {
   const [recording, setRecording] = useState(false);
+  const [starting, setStarting] = useState(false);
   const recorderRef = useRef(null);
+  const tilesRef = useRef(tiles);
+  tilesRef.current = tiles;
+  const liveRef = useRef(isLive);
+  liveRef.current = isLive;
 
-  // Local mic aur remote audio ko ek track mein mix karo.
-  function mixAudio(context) {
-    const output = context.createMediaStreamDestination();
-    for (const stream of [localStream, remoteStream]) {
-      const tracks = stream.getAudioTracks();
-      if (tracks.length) context.createMediaStreamSource(new MediaStream(tracks)).connect(output);
-    }
-    return output.stream.getAudioTracks();
-  }
-
-  function start() {
+  async function start() {
     const mimeType = MIME_TYPES.find((type) => window.MediaRecorder?.isTypeSupported(type));
     if (!mimeType) return onError("Is browser mein .webm recording nahi chalti. Chrome ya Edge use karo.");
 
+    setStarting(true);
     const context = new AudioContext();
+    let view = null;
+    const cleanup = () => {
+      view?.stop();
+      context.close();
+    };
     try {
-      const stream = new MediaStream([...remoteStream.getVideoTracks(), ...mixAudio(context)]);
-      const recorder = new MediaRecorder(stream, { mimeType });
+      const size = await pickRecordingSize();
+      if (!liveRef.current) return cleanup(); // speed test ke beech call khatam ho gayi
+      view = createMeetingCanvas(() => tilesRef.current, size);
+      const recorder = new MediaRecorder(new MediaStream([view.videoTrack, mixAudio(context, audioStreams)]), {
+        mimeType,
+        videoBitsPerSecond: RECORDING.videoBitrate,
+        audioBitsPerSecond: RECORDING.audioBitrate,
+      });
       const chunks = [];
+      const filename = `interview-${fileStamp()}.webm`;
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       recorder.onerror = () => onError("Recording mein error aaya. Jitna record hua wo save ho raha hai.");
       recorder.onstop = () => {
         recorderRef.current = null;
-        context.close();
+        cleanup();
         setRecording(false);
         onChange(false);
-        const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
-        if (chunks.length) downloadBlob(new Blob(chunks, { type: "video/webm" }), `interview-${roomId}-${stamp}.webm`);
+        if (chunks.length) downloadBlob(new Blob(chunks, { type: "video/webm" }), filename);
       };
       recorder.start(1000); // har second chunk, taaki error par bhi data bacha rahe
       recorderRef.current = recorder;
       setRecording(true);
       onChange(true);
     } catch (err) {
-      context.close();
+      cleanup();
       onError(`Recording shuru nahi hui: ${err.message}`);
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -51,5 +67,5 @@ export function useRecorder({ localStream, remoteStream, roomId, onChange, onErr
     if (recorderRef.current?.state === "recording") recorderRef.current.stop();
   }, []);
 
-  return { recording, start, stop };
+  return { recording, starting, start, stop };
 }

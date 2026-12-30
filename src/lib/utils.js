@@ -20,6 +20,26 @@ export function writeStore(key, value) {
 export const loadName = (role) => readStore(`name-${role}`);
 export const saveName = (role, name) => writeStore(`name-${role}`, name);
 
+// Host login sirf is tab ke liye yaad rehta hai (refresh par bacha rehta hai).
+const LOGIN_KEY = "host-logged-in";
+
+export function isHostLoggedIn() {
+  try {
+    return sessionStorage.getItem(LOGIN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setHostLoggedIn(on) {
+  try {
+    if (on) sessionStorage.setItem(LOGIN_KEY, "1");
+    else sessionStorage.removeItem(LOGIN_KEY);
+  } catch {
+    // Storage block hai: refresh par password dobara poocha jayega.
+  }
+}
+
 export function createRoomId(length = 12) {
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
   const bytes = crypto.getRandomValues(new Uint8Array(length));
@@ -35,6 +55,13 @@ export function formatDuration(seconds) {
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
   const ss = String(seconds % 60).padStart(2, "0");
   return `${mm}:${ss}`;
+}
+
+/** Local date-time, file name ke liye: 2026-12-30_21-59-05 */
+export function fileStamp(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  const day = [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join("-");
+  return `${day}_${[date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join("-")}`;
 }
 
 export function downloadBlob(blob, filename) {

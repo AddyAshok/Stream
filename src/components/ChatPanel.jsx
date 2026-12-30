@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { MAX_CHAT_LENGTH } from "../lib/config.js";
+import { MAX_CHAT_LENGTH } from "../config.js";
 
 const formatTime = (time) =>
   new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });

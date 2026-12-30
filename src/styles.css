@@ -3,6 +3,7 @@
   --bg: #0d1417;
   --surface: #152025;
   --raised: #21313a;
+  --tile: #1b282e;
   --line: #2f434d;
   --text: #e8f0f2;
   --muted: #9db1b9;
@@ -59,6 +60,8 @@ input, textarea {
 }
 
 .hint { color: var(--muted); font-size: 14px; }
+.error-text { color: var(--danger-text); }
+.error-text:empty { display: none; }
 .notice { color: var(--warn); }
 .app-title { font-size: 17px; font-weight: 700; }
 
@@ -109,42 +112,53 @@ input, textarea {
 .banner { padding: 8px 16px; background: var(--danger); color: #fff; font-weight: 600; text-align: center; }
 .banner.error { background: var(--raised); color: var(--warn); }
 
-/* ---- Videos ---- */
-.stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #000; }
-.tile { overflow: hidden; background: #000; }
-.tile video { display: block; width: 100%; height: 100%; object-fit: contain; }
-.tile video.mirrored { transform: scaleX(-1); }
-.tile.remote { position: absolute; inset: 0; }
-.tile.local {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  width: clamp(120px, 24%, 240px);
-  aspect-ratio: 4 / 3;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.tile-label {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  max-width: calc(100% - 16px);
-  padding: 1px 8px;
+/* ---- Videos: do barabar tiles ---- */
+.stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px;
   overflow: hidden;
-  border-radius: 4px;
-  background: rgb(0 0 0 / 0.7);
-  font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.tile.remote .tile-label { max-width: 50%; }
+.stage.spotlight { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.tile {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--tile);
+}
+/* Spotlight mein doosra tile: display:none nahi, taaki uski awaaz chalti rahe. */
+.tile.away { position: absolute; width: 1px; height: 1px; opacity: 0; }
+/* contain: dono tiles mein kuch crop nahi hota, screen share ka text bhi poora dikhta hai. */
+.tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.tile video.mirrored { transform: scaleX(-1); }
+.tile-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 20px);
+  display: flex;
+  gap: 8px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.7);
+  font-size: 14px;
+}
+.tile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-muted { flex: none; color: var(--danger-text); font-weight: 600; }
 .tile-placeholder {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 12px;
-  background: var(--bg);
+  padding: 16px;
+  background: var(--tile);
   color: var(--muted);
   text-align: center;
 }
@@ -206,15 +220,42 @@ input, textarea {
   background: var(--surface);
 }
 
-/* ---- Mobile: sidebar video ke neeche, controls hamesha dikhte rahein ---- */
+/* ---- Focus mode: sirf videos, aur mouse/tap par floating toolbar ---- */
+.room.focus { height: 100dvh; }
+.room.focus .topbar, .room.focus .invite, .room.focus .sidebar { display: none; }
+.room.focus .room-body { grid-template-columns: minmax(0, 1fr); }
+.room.focus .controls {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  transform: translateX(-50%);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  transition: opacity 0.2s;
+}
+/* Keyboard se button par ho to toolbar mat chhupao. */
+.room.focus .controls.idle:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
+.room:fullscreen { background: var(--bg); overflow: auto; }
+
+/* ---- Mobile: tiles upar-neeche, sidebar uske neeche, controls hamesha dikhte rahein ---- */
 @media (max-width: 759px) {
   .room { height: auto; min-height: 100dvh; }
   .room-body { display: flex; flex-direction: column; }
-  .stage { flex: none; height: 52dvh; min-height: 280px; }
+  .stage {
+    flex: none;
+    height: 58dvh;
+    min-height: 320px;
+    grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
+  }
+  .room.focus .stage { flex: 1; height: auto; min-height: 0; }
   .sidebar { height: 340px; border-left: 0; border-top: 1px solid var(--line); }
   .invite { flex-wrap: wrap; }
   .invite label { width: 100%; }
   .invite input { flex: 1; }
   .controls { position: sticky; bottom: 0; z-index: 3; padding: 8px; gap: 6px; }
-  .controls .btn { flex: 1 1 30%; padding: 6px; font-size: 13px; line-height: 1.25; }
+  .controls .btn { flex: 1 1 22%; padding: 4px; font-size: 12px; line-height: 1.25; }
+  .room.focus .controls { width: calc(100% - 24px); }
 }

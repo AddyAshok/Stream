@@ -1,35 +1,27 @@
 import { useState } from "react";
-import SetupScreen from "./components/SetupScreen.jsx";
+import LoginScreen from "./components/LoginScreen.jsx";
 import RoomScreen from "./components/RoomScreen.jsx";
-import { createRoomId, isValidRoomId, loadName, saveName } from "./lib/utils.js";
+import SetupScreen from "./components/SetupScreen.jsx";
+import { createRoomId, isHostLoggedIn, isValidRoomId, loadName, saveName, setHostLoggedIn } from "./lib/utils.js";
 
 // Router ki jagah sirf query params: ?r=ROOM (candidate), ?r=ROOM&h=1 (interviewer).
 const params = new URLSearchParams(window.location.search);
 const roomId = params.get("r");
 const isHost = params.get("h") === "1";
-const role = isHost ? "interviewer" : "candidate";
+const hasRoom = isValidRoomId(roomId);
+const isCandidate = hasRoom && !isHost;
 
 export default function App() {
-  const [name, setName] = useState(() => loadName(role));
+  const [loggedIn, setLoggedIn] = useState(isHostLoggedIn);
+  const [name, setName] = useState(() => loadName(isCandidate ? "candidate" : "interviewer"));
 
-  if (!isValidRoomId(roomId)) {
-    return (
-      <SetupScreen
-        heading="Naya interview shuru karo"
-        hint="Room banne ke baad aapko candidate ke liye ek link milega."
-        buttonText="Interview room banao"
-        notice={roomId === null ? "" : "Ye room link sahi nahi hai. Naya room banao ya sahi link maango."}
-        defaultName={loadName("interviewer")}
-        onSubmit={(value) => {
-          saveName("interviewer", value);
-          window.location.search = `?r=${createRoomId()}&h=1`;
-        }}
-      />
-    );
+  function changeLogin(on) {
+    setHostLoggedIn(on);
+    setLoggedIn(on);
   }
 
-  // Candidate seedha link se aata hai, isliye pehli baar uska naam yahin poochte hain.
-  if (!isHost && !name) {
+  // Candidate link se seedha aata hai: password nahi, pehli baar sirf naam.
+  if (isCandidate && !name) {
     return (
       <SetupScreen
         heading="Interview join karo"
@@ -40,6 +32,26 @@ export default function App() {
           saveName("candidate", value);
           setName(value);
         }}
+      />
+    );
+  }
+
+  // Naya room banane aur &h=1 wale room, dono ke liye host login zaroori hai.
+  if (!isCandidate && !loggedIn) return <LoginScreen onLogin={() => changeLogin(true)} />;
+
+  if (!hasRoom) {
+    return (
+      <SetupScreen
+        heading="Naya interview shuru karo"
+        hint="Room banne ke baad aapko candidate ke liye ek link milega."
+        buttonText="Create interview room"
+        notice={roomId === null ? "" : "Ye room link sahi nahi hai. Naya room banao ya sahi link maango."}
+        defaultName={name}
+        onSubmit={(value) => {
+          saveName("interviewer", value);
+          window.location.search = `?r=${createRoomId()}&h=1`;
+        }}
+        onLogout={() => changeLogin(false)}
       />
     );
   }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 /** Naam poochne wala form: interviewer (room banao) aur candidate (join) dono ke liye. */
-export default function SetupScreen({ heading, hint, buttonText, notice, defaultName, onSubmit }) {
+export default function SetupScreen({ heading, hint, buttonText, notice, defaultName, onSubmit, onLogout }) {
   const [name, setName] = useState(defaultName);
   const trimmed = name.trim();
 
@@ -28,6 +28,7 @@ export default function SetupScreen({ heading, hint, buttonText, notice, default
         />
         <button className="btn primary" type="submit" disabled={!trimmed}>{buttonText}</button>
         <p className="hint">{hint}</p>
+        {onLogout && <button className="btn" type="button" onClick={onLogout}>Logout</button>}
       </form>
     </main>
   );

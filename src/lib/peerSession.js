@@ -1,5 +1,8 @@
 import Peer from "peerjs";
-import { ANSWER_TIMEOUT_MS, ICE, RETRY_MS } from "./config.js";
+import { ANSWER_TIMEOUT_MS, ICE, RETRY_MS } from "../config.js";
+import { preferVideoCodecs, raiseVideoBitrate } from "./videoQuality.js";
+
+const CALL_OPTIONS = { sdpTransform: preferVideoCodecs };
 
 /**
  * PeerJS ka poora connection logic (React se alag).
@@ -51,6 +54,14 @@ export function createPeerSession({ roomId, isHost, getOutgoingStream, handlers 
     old.forEach((c) => c?.close());
   }
 
+  // Sender ke encodings negotiation poora hone ke baad hi pakke hote hain.
+  function boostWhenConnected(pc) {
+    if (pc.connectionState === "connected") return raiseVideoBitrate(pc);
+    pc.addEventListener("connectionstatechange", () => {
+      if (pc.connectionState === "connected") raiseVideoBitrate(pc);
+    });
+  }
+
   function bindCall(next) {
     call = next;
     next.on("stream", (stream) => {
@@ -59,6 +70,7 @@ export function createPeerSession({ roomId, isHost, getOutgoingStream, handlers 
       clearTimeout(redialTimer);
       handlers.onStatus("connected");
       handlers.onRemoteStream(stream);
+      boostWhenConnected(next.peerConnection);
     });
     next.on("error", () => next === call && live && finish("lost"));
     next.on("close", () => next === call && live && finish("remote"));
@@ -96,7 +108,7 @@ export function createPeerSession({ roomId, isHost, getOutgoingStream, handlers 
     const old = call;
     bindCall(next);
     old?.close();
-    next.answer(getOutgoingStream());
+    next.answer(getOutgoingStream(), CALL_OPTIONS);
   }
 
   function onIncomingConn(next) {
@@ -123,7 +135,7 @@ export function createPeerSession({ roomId, isHost, getOutgoingStream, handlers 
     // Signaling band ho to "open" event dobara aane par dial hoga.
     if (ended || live || !peer?.open) return;
     dropCurrent();
-    bindCall(peer.call(hostId, getOutgoingStream()));
+    bindCall(peer.call(hostId, getOutgoingStream(), CALL_OPTIONS));
     bindConn(peer.connect(hostId, { serialization: "json", reliable: true }));
     redialIn(ANSWER_TIMEOUT_MS);
   }

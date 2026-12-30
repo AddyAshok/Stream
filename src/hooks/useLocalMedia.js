@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { MEDIA_CONSTRAINTS } from "../config.js";
 
 const ERROR_TEXT = {
   NotAllowedError:
@@ -23,7 +24,7 @@ export function useLocalMedia() {
     let cancelled = false;
     let media = null;
     navigator.mediaDevices
-      .getUserMedia({ video: true, audio: true })
+      .getUserMedia(MEDIA_CONSTRAINTS)
       .then((result) => {
         media = result;
         if (cancelled) media.getTracks().forEach((t) => t.stop());

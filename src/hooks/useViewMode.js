@@ -1,0 +1,73 @@
+import { useEffect, useRef, useState } from "react";
+
+const TOOLBAR_IDLE_MS = 3000;
+
+/** Focus mode (UI chhupao), full screen, aur focus mode ka apne aap chhupne wala toolbar. */
+export function useViewMode({ roomRef, onError }) {
+  const [focus, setFocus] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [toolbarAwake, setToolbarAwake] = useState(true);
+  const exitedByButton = useRef(false);
+
+  useEffect(() => {
+    function onChange() {
+      const on = Boolean(document.fullscreenElement);
+      setFullscreen(on);
+      // Full screen mein Escape browser khud kha leta hai (keydown nahi aata),
+      // isliye button ke bina bahar aana = Escape, aur UI wapas lao.
+      if (!on && !exitedByButton.current) setFocus(false);
+      exitedByButton.current = false;
+    }
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  // Focus mode mein mouse, tap ya keyboard se toolbar dikhao, phir thodi der baad chhupao.
+  useEffect(() => {
+    if (!focus) return;
+    let timer;
+    function wake() {
+      setToolbarAwake(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setToolbarAwake(false), TOOLBAR_IDLE_MS);
+    }
+    function onKeyDown(e) {
+      if (e.key === "Escape") setFocus(false);
+      else wake();
+    }
+    wake();
+    window.addEventListener("pointermove", wake);
+    window.addEventListener("pointerdown", wake);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [focus]);
+
+  // Sirf click handler se chalao: browser user ke click ke bina full screen nahi deta.
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        exitedByButton.current = true;
+        await document.exitFullscreen();
+      } else {
+        await roomRef.current.requestFullscreen();
+      }
+    } catch {
+      exitedByButton.current = false;
+      onError("Browser ne full screen nahi hone diya. iPhone par ye feature nahi chalta.");
+    }
+  }
+
+  return {
+    focus,
+    fullscreen,
+    toolbarIdle: focus && !toolbarAwake,
+    toggleFocus: () => setFocus((on) => !on),
+    exitFocus: () => setFocus(false),
+    toggleFullscreen,
+  };
+}
