@@ -146,12 +146,29 @@ input, textarea {
 }
 /* Every person's tile is a fixed 16:9 box; laptop video fills it from the centre. */
 .tile:not(.screen) { aspect-ratio: 16 / 9; }
-.tile-frame { position: absolute; inset: 0; margin: auto; overflow: hidden; }
+/*
+ * Animated gold border on every participant. A large gradient turns behind the video, and only
+ * its edge shows. Turning it with transform keeps the CPU free for the call and the recording.
+ */
+.tile:not(.screen)::before {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  /* deep gold, warm amber, champagne, ivory, and back to deep gold for a seamless loop */
+  background: conic-gradient(#9a6b12, #e09b2d, #f0d9a8, #fffbec, #f0d9a8, #e09b2d, #9a6b12);
+  animation: border-turn 6s linear infinite;
+  will-change: transform;
+}
+@keyframes border-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .tile:not(.screen)::before { animation: none; } }
+.tile:not(.screen):is(:fullscreen, .covering)::before { display: none; }
+.tile-frame { position: absolute; inset: 3px; margin: auto; overflow: hidden; border-radius: 11px; background: var(--tile); }
+.tile:not(.screen) > .tile-placeholder { inset: 3px; border-radius: 11px; }
 .tile-video, .tile-background { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tile-video.mirrored { transform: scaleX(-1); }
 /* Upright phone video: the whole picture, over a blurred copy of itself or on black. */
 .tile.look-blur .tile-video, .tile.look-letterbox .tile-video { object-fit: contain; }
-.tile.look-letterbox { background: #000; }
+.tile.look-letterbox .tile-frame { background: #000; }
 .tile-background { transform: scale(1.1); filter: blur(24px) brightness(0.6); }
 .tile-background.mirrored { transform: scale(-1.1, 1.1); }
 .tile-actions { position: absolute; top: 8px; right: 8px; z-index: 1; display: flex; gap: 6px; }
@@ -208,7 +225,7 @@ input, textarea {
 .tile:fullscreen { border-radius: 0; }
 /* One person in full screen: the largest 16:9 frame that fits, black around it. */
 .tile:not(.screen):is(:fullscreen, .covering) { background: #000; }
-.tile:is(:fullscreen, .covering) .tile-frame { width: min(100vw, 100dvh * 16 / 9); height: min(100dvh, 100vw * 9 / 16); }
+.tile:is(:fullscreen, .covering) .tile-frame { inset: 0; border-radius: 0; width: min(100vw, 100dvh * 16 / 9); height: min(100dvh, 100vw * 9 / 16); }
 @container (max-width: 260px) {
   .screen-header { height: 22px; padding: 3px 6px; }
   .screen-header .btn { display: none; }
