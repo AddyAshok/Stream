@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import Controls from "./Controls.jsx";
+import HintBar from "./HintBar.jsx";
 import InviteBar from "./InviteBar.jsx";
 import PeoplePanel from "./PeoplePanel.jsx";
 import PreviewModal from "./PreviewModal.jsx";
 import RecordingOptions from "./RecordingOptions.jsx";
 import RequestBar from "./RequestBar.jsx";
-import RotateHint from "./RotateHint.jsx";
 import Sidebar from "./Sidebar.jsx";
 import Stage from "./Stage.jsx";
 import { overlayFor } from "./StatusOverlay.jsx";
 import TopBar from "./TopBar.jsx";
 import { useCallTimer } from "../hooks/useCallTimer.js";
+import { useLandscape } from "../hooks/useLandscape.js";
 import { useLeaveWarning } from "../hooks/useLeaveWarning.js";
 import { useLocalMedia } from "../hooks/useLocalMedia.js";
 import { useMeeting } from "../hooks/useMeeting.js";
@@ -22,6 +23,7 @@ import { useStudio } from "../hooks/useStudio.js";
 import { useStageHeight } from "../hooks/useStageHeight.js";
 import { useViewMode } from "../hooks/useViewMode.js";
 import { buildPlaceholders, buildScreenTile, buildTiles } from "../lib/buildTiles.js";
+import { canCaptureScreen, deviceType } from "../lib/device.js";
 import { inviteLink } from "../lib/utils.js";
 
 /** Top bar ka status. "outside" = meeting chal rahi ho sakti hai, par ye user andar nahi hai. */
@@ -47,6 +49,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   const [notice, setNotice] = useState("");
   const [recordOptions, setRecordOptions] = useState({ quality: "1080", reelLimit: 90, followSpotlight: false });
   const [fit, setFit] = usePhoneFit();
+  const landscape = useLandscape();
   const nextId = useRef(0);
   const roomRef = useRef(null);
   const view = useViewMode({ roomRef, onError: setNotice });
@@ -79,7 +82,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   const screen = useScreenShare({ canShare, onError: setNotice });
   const spotlight = useSpotlight(roomId, meeting.presenterId);
 
-  const people = buildTiles({ meeting, isHost, name, media, fit });
+  const people = buildTiles({ meeting, isHost, name, media, fit, landscape });
   const screenTile = buildScreenTile({ meeting, localScreen: screen.screenStream });
   // The presenter does not see their own screen: showing it would mirror itself endlessly.
   const tiles = screenTile && !screenTile.isLocal ? [screenTile, ...people] : people;
@@ -121,6 +124,9 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   useEffect(() => {
     actions.setFit(fit);
   }, [actions, fit]);
+  useEffect(() => {
+    actions.setLandscape(landscape);
+  }, [actions, landscape]);
   useEffect(() => {
     actions.replaceAudioTrack(media.audioTrack);
   }, [actions, media.audioTrack]);
@@ -171,7 +177,12 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
         seconds={seconds}
         isRecording={meeting.recording}
       />
-      <RotateHint />
+      {deviceType() === "mobile" && !landscape && (
+        <HintBar storageKey="rotate-hint-closed">Phone ko sideways karein for best view.</HintBar>
+      )}
+      {isLive && !canCaptureScreen() && (
+        <HintBar storageKey="share-hint-closed">Is browser par screen share support nahi hai. Chrome ya Edge desktop par try karein.</HintBar>
+      )}
       {isHost && !isEnded && <InviteBar onInvite={actions.invite} onCopy={copyInvite} />}
       <RequestBar requests={meeting.requests} onApprove={actions.approve} onReject={actions.reject} />
       {!isHost && meeting.recording && <p className="banner" role="alert">This interview is being recorded</p>}
@@ -216,7 +227,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
           }
         />
       </div>
-      <Controls isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} fit={fit} onFit={setFit} onPreview={() => setIsPreviewOpen(true)} />
+      <Controls isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} landscape={landscape} fit={fit} onFit={setFit} onPreview={() => setIsPreviewOpen(true)} />
       {isPreviewOpen && (
         <PreviewModal studio={studio} placeholders={buildPlaceholders(meeting)} onClose={() => setIsPreviewOpen(false)} />
       )}

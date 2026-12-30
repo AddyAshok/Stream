@@ -121,8 +121,8 @@ input, textarea {
 }
 .banner.request { color: var(--text); font-weight: 400; }
 .btn.small { min-height: 36px; padding: 4px 12px; font-size: 14px; }
-.rotate-hint { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 12px; background: var(--raised); font-size: 14px; }
-.room.focus .rotate-hint { display: none; }
+.hint-bar { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 12px; background: var(--raised); font-size: 14px; }
+.room.focus .hint-bar { display: none; }
 .count { color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -146,6 +146,7 @@ input, textarea {
 }
 /* Every person's tile is a fixed 16:9 box; laptop video fills it from the centre. */
 .tile:not(.screen) { aspect-ratio: 16 / 9; }
+.tile-frame { position: absolute; inset: 0; margin: auto; overflow: hidden; }
 .tile-video, .tile-background { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tile-video.mirrored { transform: scaleX(-1); }
 /* Upright phone video: the whole picture, over a blurred copy of itself or on black. */
@@ -173,14 +174,18 @@ input, textarea {
 .icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Small tiles: icons only (the full text stays in aria-label). */
+@container (max-width: 400px) {
+  .tile-actions .btn span { display: none; }
+}
 @container (max-width: 260px) {
   .tile-actions { top: 4px; right: 4px; gap: 4px; }
   .tile-actions .btn { min-height: 30px; padding: 0 7px; }
-  .tile-actions .btn span, .tile-muted span { display: none; }
+  .tile-muted span { display: none; }
   .tile-badge { left: 4px; bottom: 4px; max-width: calc(100% - 8px); padding: 1px 7px; font-size: 12px; }
 }
 @container (max-width: 130px) {
-  .tile-actions .btn { min-height: 26px; padding: 0 5px; }
+  .tile-actions { gap: 2px; }
+  .tile-actions .btn { min-height: 26px; padding: 0 3px; }
   .tile-badge { font-size: 11px; line-height: 1.3; }
 }
 
@@ -191,7 +196,7 @@ input, textarea {
 .screen-body { position: relative; flex: 1; min-height: 0; }
 .screen-body video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
 /* Fallback for browsers without element full screen (iPhone). */
-.tile.screen.covering {
+.tile.covering {
   position: fixed !important;
   inset: 0 !important;
   z-index: 20;
@@ -200,7 +205,10 @@ input, textarea {
   margin: 0 !important;
   border-radius: 0;
 }
-.tile.screen:fullscreen { border-radius: 0; }
+.tile:fullscreen { border-radius: 0; }
+/* One person in full screen: the largest 16:9 frame that fits, black around it. */
+.tile:not(.screen):is(:fullscreen, .covering) { background: #000; }
+.tile:is(:fullscreen, .covering) .tile-frame { width: min(100vw, 100dvh * 16 / 9); height: min(100dvh, 100vw * 9 / 16); }
 @container (max-width: 260px) {
   .screen-header { height: 22px; padding: 3px 6px; }
   .screen-header .btn { display: none; }

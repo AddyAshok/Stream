@@ -72,7 +72,7 @@ export default function PreviewSettings({ settings, onChange }) {
       <Choice
         label="Phone tiles"
         value={settings.phoneFit}
-        options={[["own", "Phone's own choice"], ["blur", "Blur"], ["letterbox", "Letterbox"], ["crop", "Crop"]]}
+        options={[["own", "Phone's own choice (16:9)"], ["blur", "Blur"], ["letterbox", "Letterbox"], ["crop", "Crop"]]}
         onChange={(phoneFit) => onChange({ phoneFit })}
       />
       <BackgroundSetting background={settings.background} onChange={(background) => onChange({ background })} />

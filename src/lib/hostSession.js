@@ -32,6 +32,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     isHost: true,
     deviceType: deviceType(),
     fit: "blur",
+    landscape: false, // phone held sideways
     ready: false,
     mic: true,
     video: true,
@@ -50,8 +51,8 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   const memberList = () => [
     self,
     ...joined().map((c) => ({ ...c, isHost: false, hostMuted: Boolean(findInvite(c.token)?.hostMuted) })),
-  ].map(({ id, name, isHost, deviceType: type, fit, mic, video, hostMuted, seq }) => ({
-    id, name, isHost, deviceType: type, fit: cleanFit(fit), mic, video, hostMuted, seq,
+  ].map(({ id, name, isHost, deviceType: type, fit, landscape, mic, video, hostMuted, seq }) => ({
+    id, name, isHost, deviceType: type, fit: cleanFit(fit), landscape: landscape === true, mic, video, hostMuted, seq,
   }));
 
   function send(client, message) {
@@ -162,6 +163,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       admit(client);
       updatePresenter(client);
     } else if (msg.type === "fit" && client.token) client.fit = cleanFit(msg.mode);
+    else if (msg.type === "orient" && client.token) client.landscape = msg.landscape === true;
     else if (msg.type === "chat" && client.seq) return relayChat(client, msg.text);
     else return;
     publish();
@@ -250,6 +252,10 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       Object.assign(self, { ready, mic, video, screen });
       updatePresenter(self);
       if (ready) [...clients].forEach(admit);
+      publish();
+    },
+    setLandscape(landscape) {
+      self.landscape = landscape;
       publish();
     },
     setFit(mode) {

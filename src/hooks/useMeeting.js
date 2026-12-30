@@ -17,7 +17,7 @@ const INITIAL = {
 
 const ACTIONS = [
   "start", "end", "invite", "revoke", "approve", "reject", "setHostMuted", "setRecording",
-  "requestAccess", "leave", "setMedia", "setFit", "sendChat", "setScreen", "replaceAudioTrack",
+  "requestAccess", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "setScreen", "replaceAudioTrack",
 ];
 
 /** Role ke hisaab se session banata hai aur uski state React ko deta hai. */

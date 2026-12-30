@@ -39,14 +39,40 @@ Double-clicking `dist/index.html` does not work; it has to be served.
 
 ## Layout, spotlight and screen share
 
-- **Equal grid:** every tile is 16:9 and exactly the same size. Laptop video fills its tile, cropped from the centre. An incomplete last row is centred.
-- **Phones:** upright phone video is shown in full, never cut, in the middle of the same 16:9 tile, over a blurred copy of itself (the default). A phone held sideways fills the tile. Browsers that cannot blur show it on black instead.
-- **Phone video style:** phone users have a small menu in the controls: **Blur** (default), **Letterbox** (on black) or **Crop** (fills the tile, cuts top and bottom). The choice is remembered on that phone, and everyone and the recording see the same look.
-- **Turn-sideways hint:** a phone held upright shows a small banner suggesting landscape. It hides when the phone is turned; closing it with X hides it for the session.
-- **Phone screens:** on a phone screen everyone fits without scrolling; chat is below the videos.
+### Layout by number of people
+
+The room, the preview and the 16:9 recording follow the same rules. Every frame is 16:9, all frames are the same size, and they resize when someone joins or leaves.
+
+| People | Layout |
+|---|---|
+| 2 | Side by side, 50/50 |
+| 3 | Stacked in one column, each a third of the height |
+| 4 to 6 | Equal grid; an incomplete last row is centred |
+
+Laptop video fills its frame, cropped from the centre. On a phone screen everyone fits without scrolling, with chat below the videos. The 9:16 reel is always stacked.
+
+### Phone fit modes (phone held upright)
+
+Phone users have a small menu in the controls. The choice is remembered on that phone and everyone sees it.
+
+- **Blur** (default): the full picture over a blurred copy of itself. Browsers that cannot blur show it on black.
+- **Letterbox:** the full picture on black.
+- **Crop:** fills the frame, cutting off the top and bottom.
+
+### Landscape mode (phone held sideways)
+
+The video fills its 16:9 frame without any fit mode, on every screen, and the menu is hidden. Turning the phone upright brings the chosen mode back. This needs auto-rotate to be on. A small banner suggests turning the phone; closing it with X hides it for the session.
+
+### Full-screen view
+
+Press **Full screen** on any tile (a corner icon on small tiles) to see that person as large as your screen allows, in 16:9. Press Escape or **Exit full screen** to go back. Only your own screen changes, never the recording. If the browser refuses full screen, for example on iPhone, the video fills the page instead.
+
+### Spotlight and screen share
+
 - **Spotlight** (on every tile) makes one person large and moves the others to a strip. It is personal: only your own view changes. **Unspotlight** goes back to the grid.
 - **Share screen:** one person at a time. Everyone else sees the screen large, with "<Name> is sharing their screen", and the presenter's camera stays in the strip. The presenter sees the normal grid. The grid returns when sharing stops.
 - **Full screen** above the shared screen works on desktop and mobile. On iPhone it fills the page instead of using the browser's full screen mode.
+- **Sharing from a phone:** the **Share screen** button also appears on phones whose browser supports it. According to MDN (checked December 2026), that is Safari on iOS 27 or later. Chrome, Firefox and Samsung Internet on Android do not support it, so there the button is hidden and a short message appears. Those phones can still watch a shared screen.
 - **Screen audio** is sent when the browser offers it: in Chrome and Edge, share a tab and tick the audio option.
 
 ## Noise reduction
@@ -65,7 +91,7 @@ Only the interviewer can record. Everyone else sees a "being recorded" notice.
 
 - While recording, each button shows its own timer and stops only its own file. **Stop all** stops both. Ending the meeting saves both.
 - A shared screen takes the main area in 16:9, with people in a strip below it. In 9:16 it takes the top 40%.
-- In 9:16, laptop video is shown in full over a blurred copy of itself. With 5 or 6 people, the reel uses two columns.
+- In 9:16, everyone is shown in full over a blurred copy of their video. With 5 or 6 people, the reel uses two columns.
 - Both files have the same sound: everyone's voice, plus screen audio.
 - **Format:** MP4 when the browser can record it (current Chrome and Edge), otherwise WebM.
 - **People > Recording** sets the quality (1080p, 720p or Auto), the reel limit (90 seconds or 3 minutes) and **Record spotlight view**, which makes the person in the interviewer's spotlight larger.
@@ -77,7 +103,7 @@ Only the interviewer can record. Everyone else sees a "being recorded" notice.
 
 - **Layout:** Equal, or Active speaker (the person talking is larger).
 - **Background:** none (black), three colors or your own image, with a transparency slider for the tiles.
-- **Phone tiles:** the phone user's own choice (blur by default), or Blur, Letterbox or Crop for everyone.
+- **Phone tiles:** the phone user's own choice in 16:9 and blur in 9:16 (default), or Blur, Letterbox or Crop for all upright phones in both.
 - **Name badges:** on or off.
 
 The preview and the recordings use the same layout code (`src/lib/drawLayout.js`), so what you see is what gets recorded. Changes also apply to a recording that is already running. While nobody has joined, gray tiles show who is invited. Settings and the image are not saved after a refresh.
@@ -96,7 +122,7 @@ The phone needs HTTPS, so test on the deployed site.
 1. **Laptop:** open the site, log in, create a room and allow camera and mic. Create one invite and send that link to the phone.
 2. **Phone:** open the link in Chrome (Android) or Safari (iPhone), enter a name and wait in the lobby.
 3. **Laptop:** press **Start Meeting**. Both tiles should be the same size.
-4. Upright, the phone tile should show a sharp person over a blurred background. Turn the phone sideways: the hint disappears and the video fills the tile without blur.
+4. Upright, the phone tile should show a sharp person over a blurred background. Turn the phone sideways: the hint and the fit menu disappear and the video fills the tile without blur on both devices. Press **Full screen** on the phone's tile on the laptop.
 5. Share the laptop's screen. On the phone, press **Full screen** above it, then exit.
 6. Press **Spotlight** on the phone. The laptop's view must not change.
 7. Press **Record both** for a minute, share a screen for part of it, press **Stop all**, and play both files on the laptop and the phone.
@@ -113,7 +139,7 @@ What this cannot prevent: someone who has an invite link and extracts the host p
 
 - **Free PeerJS server:** used to connect people, without any uptime guarantee. After that, media and chat go directly between browsers.
 - **TURN server:** `openrelay.metered.ca` was not working when tested on 30 December 2026. Without TURN, some office and mobile networks cannot connect. Put your own server in `ICE` in `src/config.js` and build again.
-- **Mobile screen share:** phone browsers generally cannot share their screen. They can watch one.
+- **Mobile screen share:** not possible in Android browsers; see "Spotlight and screen share".
 - **Recordings are saved locally,** on the interviewer's computer only, and stay in browser memory until they are stopped. If the tab crashes, the recording is lost. Use Chrome or Edge. Some players show the wrong length for `.webm` files.
 - **Allow several downloads:** the first time both files are saved, the browser may ask for permission. Choose Allow.
 - **Upload speed:** everyone sends video directly to everyone else. Six people need about 3 Mbps upload each, and the presenter needs more. With 4 or more people, cameras are sent at 360p.

@@ -7,8 +7,11 @@ const RATIO = 16 / 9;
 /** Largest 16:9 width that fits in a box. */
 const fitWidth = (width, height) => Math.max(0, Math.floor(Math.min(width, height * RATIO)));
 
+/** Fixed column counts: two people side by side, three stacked. Larger groups use the best grid. */
+const FIXED_COLUMNS = { 2: 2, 3: 1 };
+
 /**
- * Equal grid. Picks the column count that gives the biggest tiles; on wide screens it prefers
+ * Equal grid. From four people on (or for one), it picks the column count that gives the biggest tiles; on wide screens it prefers
  * side by side when that is nearly as big. An incomplete last row is centred, never stretched.
  */
 export function gridLayout(count, width, height, gap) {
@@ -20,7 +23,8 @@ export function gridLayout(count, width, height, gap) {
   });
   const biggest = Math.max(...options.map((o) => o.tileWidth));
   const tolerance = width >= height ? 0.89 : 1;
-  const { columns, rows, tileWidth } = options.findLast((o) => o.tileWidth >= biggest * tolerance);
+  const { columns, rows, tileWidth } =
+    options[FIXED_COLUMNS[count] - 1] || options.findLast((o) => o.tileWidth >= biggest * tolerance);
   const tileHeight = tileWidth / RATIO;
   const top = (height - rows * tileHeight - (rows - 1) * gap) / 2;
 

@@ -15,10 +15,6 @@ export function useScreenShare({ canShare, onError }) {
   }, []);
 
   async function start() {
-    if (!navigator.mediaDevices?.getDisplayMedia) {
-      onError("This browser does not support screen sharing. Use a desktop browser.");
-      return;
-    }
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia(SCREEN_CONSTRAINTS);
       // The meeting may have ended, or someone else may have started, while the picker was open.

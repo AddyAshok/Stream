@@ -42,12 +42,17 @@ function drawBlurred(ctx, video, box, scratch) {
   ctx.drawImage(scratch, box.x, box.y, box.width, box.height);
 }
 
-/** 16:9 matches the page. In a reel, laptop video also gets the blur look so it is never cut. */
+/**
+ * 16:9 matches the page. A reel uses the blur look for everyone, so nobody is cut, unless the
+ * interviewer picks another look for upright phones in the preview (phoneFit).
+ */
 function lookFor(tile, video, { format, phoneFit }) {
-  const fit = phoneFit === "own" ? tile.fit : phoneFit;
-  if (format === "16:9") return tileLook({ ...tile, fit }, { width: video.videoWidth, height: video.videoHeight });
-  if (tile.deviceType !== "mobile") return "blur";
-  return fit === "crop" ? "cover" : fit || "blur";
+  if (format === "16:9") {
+    const fit = phoneFit === "own" ? tile.fit : phoneFit;
+    return tileLook({ ...tile, fit }, { width: video.videoWidth, height: video.videoHeight });
+  }
+  if (tile.deviceType !== "mobile" || tile.landscape || phoneFit === "own") return "blur";
+  return phoneFit === "crop" ? "cover" : phoneFit;
 }
 
 function drawPersonVideo(ctx, tile, video, box, options) {

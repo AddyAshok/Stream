@@ -17,6 +17,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
   let conn = null;
   let phase = "connecting";
   let media = { ready: false, mic: false, video: false, screen: false };
+  let landscape = false; // my phone is held sideways
   let fit = "blur"; // how my phone video should look to others
   let closed = false;
   let redialTimer;
@@ -94,6 +95,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       clearTimeout(graceTimer);
       if (phase !== "reconnecting") setPhase("lobby");
       send({ type: "fit", mode: fit });
+      send({ type: "orient", landscape });
       if (media.ready) send({ type: "media", ...media });
     } else if (msg.type === "meeting" && Array.isArray(msg.members)) {
       const selfId = signaling.peer.id;
@@ -146,6 +148,10 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     setMedia(next) {
       media = next;
       if (media.ready && isInside()) send({ type: "media", ...media });
+    },
+    setLandscape(value) {
+      landscape = value;
+      if (isInside()) send({ type: "orient", landscape });
     },
     setFit(mode) {
       fit = mode;
