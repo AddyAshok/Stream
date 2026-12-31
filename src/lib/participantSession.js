@@ -8,6 +8,9 @@ import { createSignaling } from "./signaling.js";
 import { deviceId } from "./utils.js";
 import { closeWhenDead } from "./watchConnection.js";
 
+const GRACE_STEP_MS = 2000;
+const QUICK_REDIAL_MS = 500;
+
 /**
  * Participant ka session. Sirf interviewer ke data connection se aayi baat maanta hai.
  *
@@ -56,7 +59,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     logJoin("room", `closed: ${reason}`);
     window.removeEventListener("online", onOnline);
     clearTimeout(redialTimer);
-    clearTimeout(graceTimer);
+    clearInterval(graceTimer);
     closeMedia();
     setPhase("closed", { reason, members: [], recording: "", presenterId: "" });
     setTimeout(() => signaling.destroy(), 500); // "leave" message pahunchne ka time
@@ -123,7 +126,14 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       if (phase !== "reconnecting") {
         logJoin("room", "lost the interviewer");
         setPhase("reconnecting");
-        graceTimer = setTimeout(() => finish("lost"), HOST_GRACE_MS);
+        // Only time in which the host is missing counts. While my own internet is down, keep trying.
+        let missingMs = 0;
+        clearInterval(graceTimer);
+        graceTimer = setInterval(() => {
+          if (!navigator.onLine || !signaling.peer?.open) missingMs = 0;
+          else if ((missingMs += GRACE_STEP_MS) >= HOST_GRACE_MS) finish("lost");
+        }, GRACE_STEP_MS);
+        return redialIn(QUICK_REDIAL_MS);
       }
     } else {
       if (phase !== "offline") logJoin("room", "the interviewer is not in the room yet");
@@ -144,6 +154,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     else {
       logJoin("room", "the interviewer's device does not answer");
       dropConn();
+      if (isInside()) signaling.refresh(); // my own connection to the server may be dead
       onHostLost();
     }
   }
@@ -178,7 +189,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
 
   function handleMessage(msg) {
     if (msg.type === "welcome") {
-      clearTimeout(graceTimer);
+      clearInterval(graceTimer);
       logJoin("room", "accepted by the interviewer");
       if (phase !== "reconnecting") setPhase("lobby");
       send({ type: "fit", mode: fit });
@@ -199,7 +210,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
         presenterId: msg.presenterId || "",
       });
     } else if (msg.type === "denied") {
-      clearTimeout(graceTimer);
+      clearInterval(graceTimer);
       closeMedia();
       setPhase("denied");
     } else if (msg.type === "rejected") {
@@ -257,7 +268,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       clearTimeout(slowTimer);
       window.removeEventListener("online", onOnline);
       clearTimeout(redialTimer);
-      clearTimeout(graceTimer);
+      clearInterval(graceTimer);
       closeMedia();
       signaling.destroy();
     },

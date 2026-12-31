@@ -48,7 +48,7 @@ function stageNote({ isHost, phase, status, isSharing, problem }) {
       ? "This room is still open in another tab, or was just refreshed. Close other tabs with it; trying again..."
       : "Could not reach the connection server. Check your internet; trying again...";
   }
-  if (phase === "reconnecting") return "The interviewer lost connection. Reconnecting...";
+  if (phase === "reconnecting") return "Connection lost. Reconnecting...";
   if (isHost && status === "waiting") return "The meeting has not started yet. Invite participants, then press Start Meeting.";
   if (!isHost && phase === "lobby") {
     return status === "ongoing" ? "Joining the meeting..." : "The host has not started the interview yet. You will join automatically when the host starts.";

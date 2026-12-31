@@ -92,12 +92,23 @@ export function createSignaling({ id, onOpen, onFail, onUnavailable, onUnsupport
     });
   }
 
+  /** After a network change the old socket can look open although nothing arrives. Running calls go on. */
+  function refresh() {
+    if (closed || isPaused || !wasOpen) return;
+    fails = 0;
+    if (peer.open) return peer.disconnect(); // its "disconnected" event connects again
+    clearTimers();
+    recover("network changed");
+  }
+  window.addEventListener("online", refresh);
+
   start();
   return {
     /** null while starting. */
     get peer() {
       return peer;
     },
+    refresh,
     restart: start,
     /** Stops trying until restart(). */
     pause() {
@@ -107,6 +118,7 @@ export function createSignaling({ id, onOpen, onFail, onUnavailable, onUnsupport
     },
     destroy() {
       closed = true;
+      window.removeEventListener("online", refresh);
       clearTimers();
       peer?.destroy();
     },

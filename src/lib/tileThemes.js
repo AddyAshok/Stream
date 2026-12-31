@@ -27,8 +27,9 @@ export function tileTheme(index = 0) {
 
 /** The theme as CSS variables for a tile on the page. */
 export function themeStyle(index) {
-  const { edgeColors, ringColors } = tileTheme(index);
+  const { solid, edgeColors, ringColors } = tileTheme(index);
   return {
+    "--solid": solid,
     "--edge": edgeColors.join(", "),
     "--ring": ringColors.join(", "),
   };

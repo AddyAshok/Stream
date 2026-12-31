@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ExitFullScreenIcon, FullScreenIcon, MicIcon, MicOffIcon, SoundIcon, SoundOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
+import PersonCard from "./PersonCard.jsx";
+import { CameraOffIcon, ExitFullScreenIcon, FullScreenIcon, MicIcon, MicOffIcon, SoundIcon, SoundOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
 import { usePlaying } from "../hooks/usePlaying.js";
 import { useFullView } from "../hooks/useFullView.js";
 import { tileLook } from "../lib/tileLook.js";
@@ -99,13 +100,16 @@ export default function VideoTile({ tile, style, isMain, audio, onSpotlight, onH
           onResize={readSize}
         />
       </div>
-      {!stream && !isLocal && <p className="tile-placeholder" role="status">Connecting...</p>}
-      {stream && !videoOn && <p className="tile-placeholder">Camera is off</p>}
+      {!(stream && videoOn && size) && (
+        // Someone with mic and camera off has nothing to connect yet, so their tile is simply complete.
+        <PersonCard name={name} isCameraOff={!videoOn} isConnecting={!isLocal && !stream && (videoOn || micOn)} />
+      )}
       <TileActions tile={tile} audio={audio} isMain={isMain} isFull={isFull} onSpotlight={onSpotlight} onHostMute={onHostMute} onFullScreen={toggle} />
       <p className="tile-badge">
         {!micOn && (
           <span className="tile-muted"><MicOffIcon /><span>{hostMuted ? "Muted by interviewer" : "Mic off"}</span></span>
         )}
+        {!videoOn && <span className="tile-muted" role="img" aria-label="Camera off" title="Camera off"><CameraOffIcon /></span>}
         <span className="tile-name">{name}{isLocal && <span className="tile-you"> (You)</span>}</span>
       </p>
     </section>

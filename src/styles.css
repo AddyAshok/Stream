@@ -233,6 +233,10 @@ input, textarea {
   .tile-badge { font-size: 11px; line-height: 1.3; }
 }
 
+/* No picture: initials in the person's color, like other meeting apps. */
+.person-card { align-content: center; gap: 10px; font-size: 14px; }
+.avatar { display: grid; place-items: center; width: clamp(26px, min(20cqw, 36cqh), 104px); aspect-ratio: 1; margin-bottom: 6cqh; border: 3px solid var(--solid); border-radius: 50%; background: var(--raised); color: var(--text); font-size: clamp(12px, min(7.5cqw, 14cqh), 38px); font-weight: 700; }
+
 /* ---- Shared screen ---- */
 .tile.screen { display: flex; flex-direction: column; }
 .screen-header { flex: none; height: 48px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; }

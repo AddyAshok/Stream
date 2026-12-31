@@ -52,6 +52,11 @@ A participant first sees a lobby with their name, a mic switch and a camera swit
 
 Everyone connects directly to everyone else. If a network blocks that between two participants, the interviewer's app passes on their video, sound and shared screen after about 6 seconds, and keeps trying the direct way. This needs extra upload and processing power on the interviewer's computer, so passed-on video gets smaller as more people need it (`RELAY_VIDEO` in `src/config.js`). A TURN server avoids the extra load.
 
+### Tiles and lost connections
+
+- Everyone in the meeting has one tile from the moment they join. Without a picture it shows their initials, name, and mic/camera off icons.
+- If someone's internet drops, their tile goes away after some seconds and returns by itself when the internet is back, without a refresh. The page keeps trying as long as their own internet is down. If only the interviewer is missing for 60 seconds, the call ends.
+
 ### TURN server (environment variables)
 
 Without a TURN server, people on strict office Wi-Fi or some mobile networks **cannot join**. Copy `.env.example` to `.env`, fill in A or B, and build again.
