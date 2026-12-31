@@ -53,6 +53,9 @@ export const RECORDING = {
   audioBitrate: { "16:9": 192_000, "9:16": 128_000 },
 };
 
+// Size of people's frames in the reel, in percent of the full size. The interviewer sets it in the preview.
+export const FRAME_SIZE = { min: 50, max: 100, presets: [["Small", 60], ["Medium", 80], ["Max", 100]] };
+
 export const PREVIEW_FPS = 15;
 
 // ---- Connection ----

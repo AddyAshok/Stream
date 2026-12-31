@@ -122,6 +122,7 @@ Each person has their own border, gradient and flowing characters (`src/lib/tile
 The 16:9 preview shows the room as it is. The settings change only the 9:16 reel:
 
 - **Layout:** Equal, or Active speaker (the person talking is larger).
+- **Frame size:** Small (60%), Medium (80%), Max (100%), or any size from 50% to 100% with the slider or by typing it. The background shows around smaller frames.
 - **Background:** none (black), three colors or your own image, with a transparency slider for the tiles.
 - **Phone tiles:** Blur (default), Letterbox or Crop for all upright phones.
 - **Name badges:** on or off.

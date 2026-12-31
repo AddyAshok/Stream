@@ -16,16 +16,23 @@ function drawBackground(ctx, { color, image }, width, height) {
   if (image) drawCover(ctx, image, { x: 0, y: 0, width, height });
 }
 
+/** The same box, smaller, around its own centre. */
+function resize({ x, y, width, height }, percent) {
+  const w = (width * percent) / 100;
+  const h = (height * percent) / 100;
+  return { x: x + (width - w) / 2, y: y + (height - h) / 2, width: w, height: h };
+}
+
 /**
  * Draws one frame of the meeting. The previews and both recordings use exactly this function.
  * Everything is laid out at full recording size and scaled to the canvas, so a small preview
  * is a true miniature of the recording.
  *
  * participants: person tiles from buildTiles.js
- * options: { screen, largeId, background, transparency, phoneFit, badges, videoFor }
+ * options: { screen, largeId, background, transparency, phoneFit, badges, frameSize, videoFor }
  */
 export function drawLayout(ctx, format, participants, options) {
-  const { screen, largeId, background, transparency, phoneFit, badges, videoFor } = options;
+  const { screen, largeId, background, transparency, phoneFit, badges, frameSize, videoFor } = options;
   const [width, height] = FORMATS[format];
   const scale = ctx.canvas.width / width;
   const { blur, layer } = helpersFor(ctx);
@@ -38,7 +45,7 @@ export function drawLayout(ctx, format, participants, options) {
 
   const drawPeople = (target) =>
     participants.forEach((person, i) => {
-      drawPersonTile(target, person, videoFor(person), boxes.tiles[i], { format, phoneFit, badges, scratch: blur });
+      drawPersonTile(target, person, videoFor(person), resize(boxes.tiles[i], frameSize), { format, phoneFit, badges, scratch: blur });
     });
   if (!transparency) return drawPeople(ctx);
 

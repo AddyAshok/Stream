@@ -4,7 +4,7 @@ import { focusLayout, gridLayout } from "./tileLayout.js";
 export const FORMATS = { "16:9": [1920, 1080], "9:16": [1080, 1920] };
 
 const LANDSCAPE_GAP = 16;
-const PAIR_INSET = 14; // the room makes two people's frames slightly smaller; the 16:9 preview matches
+const PAIR_INSET = 21; // the room makes two people's frames slightly smaller; the 16:9 preview matches
 const REEL_GAP = 8;
 const SCREEN_HEADER = 60; // room for the "... is sharing their screen" label
 

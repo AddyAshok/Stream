@@ -6,7 +6,7 @@ import StatusOverlay from "./StatusOverlay.jsx";
 import VideoTile from "./VideoTile.jsx";
 
 const GAP = 10;
-const PAIR_SMALLER = 20; // with two people, each frame is this much narrower and shorter than its half
+const PAIR_SMALLER = 30; // with two people, each frame is this much narrower and shorter than its half
 const SCREEN_HEADER = 48; // same as .screen-header in styles.css
 
 /** Equal CSS grid. Columns are half a tile wide so a short last row can be centred. */

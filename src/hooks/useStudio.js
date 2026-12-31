@@ -4,7 +4,7 @@ import { createSpeakerMeter } from "../lib/speakerMeter.js";
 import { createVideoPool } from "../lib/videoPool.js";
 
 /** 16:9 is a capture of the room, so its preview always looks like the room. */
-const ROOM_LOOK = { background: { color: "#0d1417" }, transparency: 0, phoneFit: "own", badges: true };
+const ROOM_LOOK = { background: { color: "#0d1417" }, transparency: 0, phoneFit: "own", badges: true, frameSize: 100 };
 
 const DEFAULTS = {
   layout: "equal", // or "speaker"
@@ -12,6 +12,7 @@ const DEFAULTS = {
   transparency: 0,
   phoneFit: "blur",
   badges: true,
+  frameSize: 100, // percent
 };
 
 /**
