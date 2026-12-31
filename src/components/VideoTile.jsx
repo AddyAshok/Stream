@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import ChannelBadge from "./ChannelBadge.jsx";
 import PersonCard from "./PersonCard.jsx";
-import { CameraIcon, CameraOffIcon, ExitFullScreenIcon, FullScreenIcon, MicIcon, MicOffIcon, ShareIcon, SoundIcon, SoundOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
+import { CameraIcon, CameraOffIcon, ExitFullScreenIcon, FullScreenIcon, MicIcon, MicOffIcon, MoreIcon, ShareIcon, SoundIcon, SoundOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
 import { usePlaying } from "../hooks/usePlaying.js";
 import { useFullView } from "../hooks/useFullView.js";
 import { tileLook } from "../lib/tileLook.js";
@@ -12,7 +12,7 @@ import { STR } from "../strings.js";
 const CAN_BLUR = Boolean(window.CSS?.supports?.("filter", "blur(1px)"));
 
 /** Host mute, personal sound, personal spotlight and personal full screen. The text is hidden on small tiles, the icon stays. */
-function TileActions({ tile, audio, isMain, isFull, onSpotlight, onHostMute, onFullScreen }) {
+function TileActions({ tile, audio, isMain, isFull, onSpotlight, onHostMute, onFullScreen, onMenu }) {
   const { id, name, hostMuted } = tile;
   const isOff = audio.isSilent || audio.isAllMuted || audio.isOff(id);
   return (
@@ -55,6 +55,7 @@ function TileActions({ tile, audio, isMain, isFull, onSpotlight, onHostMute, onF
         {isFull ? <ExitFullScreenIcon /> : <FullScreenIcon />}
         <span>{isFull ? STR.common.exitFullScreen : STR.common.fullScreen}</span>
       </button>
+      {onMenu && !isFull && <button className="btn small icon-only" type="button" aria-haspopup="menu" aria-label={`Layout of ${name}`} title="Size and hide" onClick={(e) => onMenu(tile, e.currentTarget)}><MoreIcon /></button>}
     </div>
   );
 }
@@ -66,7 +67,7 @@ function DeviceState({ on, name, onIcon: OnIcon, offIcon: OffIcon }) {
 }
 
 /** One person: 16:9 tile with name badge, mic state and actions. */
-export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSpotlight, onHostMute, badge, isCaptured }) {
+export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSpotlight, onHostMute, badge, isCaptured, onMenu, isOutOfRecording }) {
   const { stream, name, micOn, videoOn, hostMuted, isLocal, mirrored } = tile;
   const tileRef = useRef(null);
   const { isFull, isCovering, toggle } = useFullView(tileRef);
@@ -114,9 +115,10 @@ export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSp
         <PersonCard name={name} isCameraOff={!videoOn} isConnecting={!isLocal && !stream && (videoOn || micOn)} />
       )}
       {badge && <ChannelBadge badge={badge} isCaptured={isCaptured} />}
-      <TileActions tile={tile} audio={audio} isMain={isMain} isFull={isFull} onSpotlight={onSpotlight} onHostMute={onHostMute} onFullScreen={toggle} />
+      <TileActions tile={tile} audio={audio} isMain={isMain} isFull={isFull} onSpotlight={onSpotlight} onHostMute={onHostMute} onFullScreen={toggle} onMenu={onMenu} />
       <div className="tile-labels">
         {tile.isSharing && <p className="tile-sharing"><ShareIcon />{STR.videoTile.screenSharing}</p>}
+        {isOutOfRecording && !isCaptured && <p className="tile-badge">Hidden from recording</p>}
         <p className="tile-badge">
           <DeviceState name={STR.common.mic} on={micOn} onIcon={MicIcon} offIcon={MicOffIcon} />
           <DeviceState name={STR.common.camera} on={videoOn} onIcon={CameraIcon} offIcon={CameraOffIcon} />

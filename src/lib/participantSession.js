@@ -1,3 +1,4 @@
+import { cleanShared } from "../features/layout/rules.js";
 import { roomLink } from "../features/invites/links.js";
 import { cleanAllowed } from "../features/reactions/rules.js";
 import { HOST_GRACE_MS, JOIN_ATTEMPTS, JOIN_TIMEOUT_MS, RETRY_MS } from "../config.js";
@@ -214,6 +215,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
         selfId,
         members: msg.members,
         recording: msg.recording || "",
+        layout: cleanShared(msg.layout),
         reactions: cleanAllowed(msg.reactions),
       });
     } else if (msg.type === "denied") {

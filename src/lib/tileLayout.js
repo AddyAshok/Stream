@@ -37,6 +37,7 @@ function halves(width, height, gap) {
  * side by side when that is nearly as big. An incomplete last row is centred, never stretched.
  */
 export function gridLayout(count, width, height, gap) {
+  if (!count) return { columns: 1, rows: 0, tileWidth: 0, tileHeight: 0, tiles: [] }; // everyone is hidden from the recording
   if (count === 2) return halves(width, height, gap);
   const options = Array.from({ length: count }, (_, i) => {
     const columns = i + 1;

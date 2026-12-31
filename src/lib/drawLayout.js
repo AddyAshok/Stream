@@ -31,16 +31,17 @@ function resize({ x, y, width, height }, percent) {
  * is a true miniature of the recording.
  *
  * everyone: person tiles from buildTiles.js
- * options: { screens, largeId, background, transparency, phoneFit, badges, badge, frameSize, videoFor }
+ * options: { screens, largeId, background, transparency, phoneFit, badges, badge, frameSize, videoFor, sharesById, isFull }
  */
 export function drawLayout(ctx, format, everyone, options) {
-  const { screens, largeId, background, transparency, phoneFit, badges, badge, frameSize, videoFor } = options;
+  const { screens, largeId, background, transparency, phoneFit, badges, badge, frameSize, videoFor, sharesById, isFull } = options;
   const participants = screens.length ? sharersFirst(everyone) : everyone; // as in the room
   const [width, height] = FORMATS[format];
   const scale = ctx.canvas.width / width;
   const { blur, layer } = helpersFor(ctx);
   const largeIndex = participants.findIndex((p) => p.id === largeId);
-  const boxes = recordLayout(format, participants.length, screens.length, largeIndex);
+  const shares = sharesById && participants.every((p) => p.id in sharesById) ? participants.map((p) => sharesById[p.id]) : null;
+  const boxes = recordLayout(format, participants.length, screens.length, largeIndex, { shares, isFull });
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   drawBackground(ctx, background, width, height);

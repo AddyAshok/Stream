@@ -1,4 +1,5 @@
-import { focusLayout, gridLayout } from "./tileLayout.js";
+import { arrangeGrid, equalShares, placeShares } from "../features/layout/shares.js";
+import { focusLayout } from "./tileLayout.js";
 
 /** Full recording size of each format. All layout and drawing uses these units. */
 export const FORMATS = { "16:9": [1920, 1080], "9:16": [1080, 1920] };
@@ -24,7 +25,7 @@ function stack(count, { x, y, width, height }, columns = count > 4 ? 2 : 1) {
 /** Puts the large box back at the large person's place in the list. */
 const withLarge = (rest, large, index) => [...rest.slice(0, index), large, ...rest.slice(index)];
 
-function landscape(count, screenCount, largeIndex) {
+function landscape(count, screenCount, largeIndex, { shares, isFull }) {
   const [width, height] = FORMATS["16:9"];
   if (screenCount) {
     const { mains, strip } = focusLayout(count, width, height, LANDSCAPE_GAP, SCREEN_HEADER, screenCount);
@@ -34,13 +35,10 @@ function landscape(count, screenCount, largeIndex) {
     const { mains, strip } = focusLayout(count - 1, width, height, LANDSCAPE_GAP);
     return { screens: [], tiles: withLarge(strip, mains[0], largeIndex) };
   }
-  const { tiles } = gridLayout(count, width, height, LANDSCAPE_GAP);
-  if (count !== 2) return { screens: [], tiles };
-  const smaller = (t) => ({ ...t, x: t.x + PAIR_INSET, y: t.y + PAIR_INSET, width: t.width - PAIR_INSET * 2, height: t.height - PAIR_INSET * 2 });
-  return { screens: [], tiles: tiles.map(smaller) };
+  return { screens: [], tiles: arrangeGrid(count, shares, isFull, width, height, LANDSCAPE_GAP, PAIR_INSET).tiles };
 }
 
-function reel(count, screenCount, largeIndex) {
+function reel(count, screenCount, largeIndex, { shares, isFull }) {
   const [width, height] = FORMATS["9:16"];
   const split = (share) => {
     const top = { x: 0, y: 0, width, height: Math.round(height * share) };
@@ -56,12 +54,17 @@ function reel(count, screenCount, largeIndex) {
     const rest = stack(count - 1, bottom, count - 1 > 1 ? 2 : 1);
     return { screens: [], tiles: withLarge(rest, top, largeIndex) };
   }
-  return { screens: [], tiles: stack(count, { x: 0, y: 0, width, height }) };
+  const all = { x: 0, y: 0, width, height };
+  if (count < 2 || (!shares && !isFull)) return { screens: [], tiles: stack(count, all) };
+  const columns = count > 4 ? 2 : 1;
+  const rows = Array.from({ length: Math.ceil(count / columns) }, (_, r) => [r * columns, r * columns + 1].slice(0, columns).filter((i) => i < count));
+  return { screens: [], tiles: placeShares(rows, shares || equalShares(count), all, REEL_GAP) };
 }
 
 /**
  * Where everything goes in a recording. Shared screens always get the main area;
  * largeIndex (-1 for none) is the person shown larger.
+ * own: the host's sizes, see features/layout/shares.js.
  */
-export const recordLayout = (format, count, screenCount, largeIndex) =>
-  (format === "9:16" ? reel : landscape)(count, screenCount, largeIndex);
+export const recordLayout = (format, count, screenCount, largeIndex, own = {}) =>
+  (format === "9:16" ? reel : landscape)(count, screenCount, largeIndex, own);

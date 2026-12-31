@@ -1,6 +1,7 @@
 import { JOIN_TIMEOUT_MS, MAX_CHAT_LENGTH, MAX_PARTICIPANTS } from "../config.js";
 import { roomLink } from "../features/invites/links.js";
 import { createInviteRules } from "../features/invites/rules.js";
+import { createLayoutRules } from "../features/layout/rules.js";
 import { isEmojiMessage, isReaction } from "../features/reactions/reactions.js";
 import { createReactionRules } from "../features/reactions/rules.js";
 import { createMesh } from "./mesh.js";
@@ -34,6 +35,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   const nextSeq = () => (lastSeq = Math.max(lastSeq + 1, Date.now()));
   const self = {
     id: selfId,
+    key: "host",
     name,
     isHost: true,
     deviceType: deviceType(),
@@ -63,12 +65,19 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   const findInvite = (token) => room.invites.find((i) => i.token === token);
   const reactions = createReactionRules(room, findInvite);
   const invites = createInviteRules(room, findInvite);
+  const layout = createLayoutRules(room);
   const joined = () => [...clients].filter((c) => c.seq).sort((a, b) => a.seq - b.seq);
+  /** Names a person for the layout, also after they reconnect. The token itself must stay secret. */
+  function keyOf(token) {
+    const invite = findInvite(token);
+    if (invite) invite.key ||= createId(10);
+    return invite?.key || "";
+  }
   const memberList = () => [
     self,
-    ...joined().map((c) => ({ ...c, isHost: false, hostMuted: Boolean(findInvite(c.token)?.hostMuted) })),
-  ].map(({ id, name, isHost, deviceType: type, fit, landscape, mic, video, screen, hostMuted, seq }) => ({
-    id, name, isHost, deviceType: type, fit: cleanFit(fit), landscape: landscape === true, mic, video, screen, hostMuted, seq,
+    ...joined().map((c) => ({ ...c, key: keyOf(c.token), isHost: false, hostMuted: Boolean(findInvite(c.token)?.hostMuted) })),
+  ].map(({ id, key, name, isHost, deviceType: type, fit, landscape, mic, video, screen, hostMuted, seq }) => ({
+    id, key, name, isHost, deviceType: type, fit: cleanFit(fit), landscape: landscape === true, mic, video, screen, hostMuted, seq,
   }));
 
   function send(client, message) {
@@ -77,8 +86,8 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
 
   /** After every change: save, tell everyone, update connections and the UI. */
   function publish() {
-    saveRoom(roomId, room);
     const members = memberList();
+    saveRoom(roomId, room);
     const meeting = {
       type: "meeting",
       status: room.status,
@@ -87,7 +96,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     };
     for (const c of clients) {
       // People in the lobby do not get the member list, so they cannot connect to anyone.
-      if (c.token) send(c, { ...meeting, reactions: { ...reactions.allowedFor(c), isFloatingOff: !room.reactions.floating }, canInvite: Boolean(c.seq) && invites.mayInvite(c), members: c.seq ? members : [] });
+      if (c.token) send(c, { ...meeting, reactions: { ...reactions.allowedFor(c), isFloatingOff: !room.reactions.floating }, canInvite: Boolean(c.seq) && invites.mayInvite(c), ...(c.seq && { layout: layout.forEveryone() }), members: c.seq ? members : [] });
     }
     if (room.status === "ongoing" && self.ready) {
       mesh.sync(members, selfId);
@@ -103,6 +112,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       recording,
       reactions: { ...reactions.forHost(self, joined()), isFloatingOff: !room.reactions.floating },
       inviteAccess: { canInvite: true, link: roomLink(roomId), settings: invites.forHost(joined()) },
+      layout: layout.forHost(),
       invites: room.invites.map((invite) => {
         const client = [...clients].find((c) => c.token === invite.token);
         return { ...invite, state: client ? (client.seq ? "joined" : "lobby") : "offline" };
@@ -251,6 +261,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       room.status = "ended";
       recording = "";
       invites.forget();
+      layout.forget();
       [...clients].forEach((c) => close(c, "ended"));
       relay.close();
       mesh.close();
@@ -301,6 +312,19 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       const invite = findInvite(joined().find((c) => c.id === id)?.token);
       if (!invite) return;
       invite.mayInvite = on;
+      publish();
+    },
+    /** sizes: { [key]: share }, or null for the normal layout. */
+    setLayoutSizes(count, sizes) {
+      layout.setSizes(count, sizes);
+      publish();
+    },
+    setTileHidden(key, isHidden, name) {
+      layout.setHidden(key, isHidden, name);
+      publish();
+    },
+    setLayoutOption(option, isOn) {
+      layout.setOption(option, isOn);
       publish();
     },
     setReactionSettings(patch) {

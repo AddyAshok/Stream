@@ -256,6 +256,10 @@ input, textarea {
 @container (max-width: 165px) {
   .tile:not(:hover) > .tile-actions:not(:focus-within) { opacity: 0; }
 }
+@container (max-width: 200px) {
+  .tile-actions { gap: 2px; }
+  .tile-actions .btn { padding: 0 4px; }
+}
 @container (max-width: 130px) {
   .tile > * { --border: 1px; }
   .tile-actions { gap: 1px; }
@@ -546,8 +550,8 @@ input, textarea {
     bottom: 0;
     z-index: 3;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(43px, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(auto-fit, minmax(38px, 1fr));
+    gap: 4px;
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
   }
   .controls .btn, .controls .audio-button.off {
@@ -563,6 +567,7 @@ input, textarea {
   }
   .controls .btn::after { content: attr(data-short); content: attr(data-short) / ""; font-size: 11px; line-height: 1.2; white-space: nowrap; }
   .controls .btn.btn.btn:not(.device) .icon.icon { display: block; width: 22px; height: 22px; }
+  .controls .btn.device { min-width: 0; }
   .controls .rec { display: none; }
   .fit-menu select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
   .room.focus .controls { width: calc(100% - 24px); }

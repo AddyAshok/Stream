@@ -2,7 +2,7 @@ import { canShareWholeScreen, deviceType } from "../lib/device.js";
 import { themeStyle } from "../lib/tileThemes.js";
 import ControlButton from "./ControlButton.jsx";
 import {
-  CameraIcon, CameraOffIcon, ExitFullScreenIcon, FullScreenIcon, HideIcon, LeaveIcon, MicIcon, MicOffIcon, PhoneIcon, ShareIcon, SoundIcon, SoundOffIcon, StartIcon,
+  CameraIcon, CameraOffIcon, ExitFullScreenIcon, FullScreenIcon, HideIcon, LayoutIcon, LeaveIcon, MicIcon, MicOffIcon, PhoneIcon, ShareIcon, SoundIcon, SoundOffIcon, StartIcon,
 } from "./Icons.jsx";
 import RecordButtons from "./RecordButtons.jsx";
 import { STR } from "../strings.js";
@@ -41,7 +41,7 @@ function MeetingButton({ status, ready, actions }) {
 }
 
 /** Control bar. With Hide UI it becomes the floating toolbar. */
-export default function Controls({ audio, audioButtonRef, isAudioOpen, onAudio, isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave, color, landscape, fit, onFit, onPreview, onPhoneShare }) {
+export default function Controls({ isLayoutOpen, onLayout, audio, audioButtonRef, isAudioOpen, onAudio, isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave, color, landscape, fit, onFit, onPreview, onPhoneShare }) {
   const sharing = Boolean(screen.screenStream);
   const { actions, status } = meeting;
   const disabled = !media.stream;
@@ -85,6 +85,7 @@ export default function Controls({ audio, audioButtonRef, isAudioOpen, onAudio, 
         disabled={!sharing && !(canShare && canShareScreen)}
         onClick={sharing ? screen.stop : isPhone ? onPhoneShare : screen.start}
       />
+      <ControlButton icon={LayoutIcon} short="Layout" className="layout-button" aria-haspopup="dialog" aria-expanded={isLayoutOpen} disabled={!isLive} onClick={(e) => onLayout(e.currentTarget)}>Layout</ControlButton>
       {isHost && <RecordButtons recorder={recorder} isLive={isLive} canPreview={!disabled} onPreview={onPreview} />}
       <Toggle icon={HideIcon} short={view.focus ? STR.controls.showUi : STR.controls.hideUi} on={view.focus} onText={STR.controls.showUi} offText={STR.controls.hideUi} disabled={Boolean(recorder.capture)} onClick={view.toggleFocus} />
       <Toggle icon={view.fullscreen ? ExitFullScreenIcon : FullScreenIcon} short={view.fullscreen ? STR.controls.exit : STR.controls.full} on={view.fullscreen} onText={STR.common.exitFullScreen} offText={STR.common.fullScreen} disabled={Boolean(recorder.capture)} onClick={view.toggleFullscreen} />

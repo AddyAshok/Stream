@@ -5,6 +5,7 @@ import { STR } from "../strings.js";
 export function buildTiles({ meeting, isHost, name, media, fit, landscape }) {
   const localTile = (member, color = 0) => ({
     id: "local",
+    key: member?.key || "", // stays the same when someone reconnects
     color,
     isLocal: true,
     isHost,
@@ -27,6 +28,7 @@ export function buildTiles({ meeting, isHost, name, media, fit, landscape }) {
     const stream = meeting.streams[member.id] || null;
     return {
       id: member.id,
+      key: member.key || "",
       color, // place in lib/tileThemes.js, a different one for each person
       isLocal: false,
       isHost: member.isHost,
@@ -54,6 +56,7 @@ export function buildScreenTiles({ meeting, localScreen }) {
     const stream = (isLocal ? localScreen : meeting.screens[presenter.id]) || null;
     return {
       id: `screen:${presenter.id}:${presenter.screen}`,
+      key: presenter.key ? `screen:${presenter.key}` : "",
       color, // the same as the presenter's own tile
       isScreen: true,
       isLocal,

@@ -25,5 +25,7 @@ export const StartIcon = () => <Icon path="M7 5l12 7-12 7Z" />;
 export const RecordIcon = () => <Icon path="M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z" />;
 export const StopIcon = () => <Icon path="M7 7h10v10H7z" />;
 export const PreviewIcon = () => <Icon path="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12ZM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z" />;
+export const LayoutIcon = () => <Icon path="M3 5h18v14H3zM14 5v14M14 12h7" />;
+export const MoreIcon = () => <Icon path="M5 11.5v1M12 11.5v1M19 11.5v1" />;
 export const HideIcon = () => <Icon path="M4 5h16v14H4zM4 15h16" />;
 export const PhoneIcon = () => <Icon path="M8 3h8v18H8zM11 18h2" />;

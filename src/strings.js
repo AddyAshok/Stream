@@ -275,7 +275,6 @@ export const STR = {
     thisBrowserDoesNotSupport: "This browser does not support screen sharing. Use Chrome or Edge on a computer.",
     theVideoOf: "The video of",
     isSlow: "is slow.",
-    thisInterviewIsBeingRecorded: "This interview is being recorded",
     tapToEnableAudio: "Tap to enable audio",
   },
   screenTile: {

@@ -96,6 +96,23 @@ The room and the 16:9 recording follow the same rules. All frames are the same s
 
 Laptop video fills its frame, cropped from the centre. On a phone screen everyone fits without scrolling, with chat below the videos. The 9:16 reel is always stacked.
 
+### Changing tile sizes and hiding tiles
+
+Drag the line between two tiles (or focus it and use the arrow keys), use the **...** menu on a tile, or press **Layout**. This works in the normal grid, not with a spotlight or a shared screen.
+
+| People | Smallest and largest tile |
+|---|---|
+| 2 | 30% to 70% of the width (of the height when stacked) |
+| 3 | 20% to 50% of the width (of the height when stacked) |
+| 4 | 15% to 40% of the area |
+| 5 and 6 | 10% to 40% of the area |
+
+- **Interviewer:** the layout is also used by both recordings. **Hide from recording** takes a tile out of the recordings only, and the others fill the picture. During a 16:9 recording, the interviewer sees hidden people in a small box that is not recorded. Their sound is left out too, unless **Include audio of hidden participants** is on. **Apply layout to everyone** shows the sizes to all participants. A list under **Layout** shows when tiles were removed or added back; it lasts for the call or until the interviewer refreshes.
+- **Participants:** sizes and **Hide from my view** change only their own screen. They stay in that tab and are never sent. Their own sizes win over the shared ones until **Reset layout**.
+- Sizes are kept for each number of people and only for the same people, so someone new starts with the normal layout. A person's shared screen is a tile of its own and is hidden separately.
+- While recording, participants see "This call is being recorded" for 7 seconds at the start and whenever someone joins, and a REC sign the whole time.
+- The participants' apps receive the list of hidden tiles, but do not show it. Code: `src/features/layout/`.
+
 ### Phone fit modes (phone held upright)
 
 Phone users have a small menu in the controls. The choice is remembered on that phone and everyone sees it.

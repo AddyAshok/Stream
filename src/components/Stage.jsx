@@ -1,4 +1,7 @@
 import { useRef } from "react";
+import { createPortal } from "react-dom";
+import ResizeLayer from "../features/layout/ResizeLayer.jsx";
+import { arrangeGrid } from "../features/layout/shares.js";
 import { useSpeaking } from "../hooks/useSpeaking.js";
 import { useElementSize } from "../hooks/useElementSize.js";
 import { sharersFirst } from "../lib/buildTiles.js";
@@ -27,6 +30,13 @@ function gridStyles(tiles, { width, height }) {
   };
 }
 
+/** Own sizes, or a recording without some people: exact boxes instead of the equal grid. */
+function ownStyles(tiles, { width, height }, { shares, isFull }) {
+  const { tiles: boxes } = arrangeGrid(tiles.length, shares, isFull, width, height, GAP, PAIR_SMALLER / 2);
+  const place = (b) => ({ position: "absolute", left: b.x, top: b.y, width: b.width, height: b.height, aspectRatio: "auto" });
+  return { container: {}, tiles: boxes.map(place) };
+}
+
 /** Main tiles + strip, placed by the same maths the recording uses. */
 function focusStyles(tiles, mainIds, { width, height }) {
   const mains = tiles.filter((t) => mainIds.includes(t.id));
@@ -39,11 +49,13 @@ function focusStyles(tiles, mainIds, { width, height }) {
 }
 
 /** All tiles stay in one container in the same order, so changing layout never restarts a video. */
-export default function Stage({ stageRef, captureBox, tiles, mainIds, note, isSharing, onStopSharing, overlay, audio, onSpotlight, onHostMute, badge }) {
+export default function Stage({ stageRef, captureBox, layout, canResize, onMenu, tiles, mainIds, note, isSharing, onStopSharing, overlay, audio, onSpotlight, onHostMute, badge }) {
   const areaRef = useRef(null);
   const size = useElementSize(areaRef);
   const speaking = useSpeaking(tiles);
-  const styles = mainIds.length ? focusStyles(tiles, mainIds, size) : gridStyles(tiles, size);
+  const styles = mainIds.length ? focusStyles(tiles, mainIds, size) : tiles.length > 1 && (layout.view.shares || layout.view.isFull) ? ownStyles(tiles, size, layout.view) : gridStyles(tiles, size);
+  // While the screen is recorded, the lines lie over the stage but not in it, so they are not in the video.
+  const lines = canResize && !overlay && layout.canResize && <ResizeLayer layout={layout} size={size} gap={GAP} pairInset={PAIR_SMALLER / 2} style={captureBox && { ...captureBox, position: "fixed", inset: "auto", left: captureBox.left, top: captureBox.top, zIndex: 3 }} />;
 
   return (
     <main className={`stage ${captureBox ? "capture" : ""}`} ref={stageRef} style={captureBox}>
@@ -56,7 +68,7 @@ export default function Stage({ stageRef, captureBox, tiles, mainIds, note, isSh
       )}
       <div className="tiles" ref={areaRef} style={styles.container}>
         {tiles.map((tile, i) => {
-          const shared = { tile, style: styles.tiles[i], isMain: mainIds.includes(tile.id), audio, badge, isCaptured: Boolean(captureBox) };
+          const shared = { tile, style: styles.tiles[i], isMain: mainIds.includes(tile.id), audio, badge, isCaptured: Boolean(captureBox), onMenu: tile.key ? onMenu : null, isOutOfRecording: layout.isHost && layout.isHidden(tile) };
           if (tile.isScreen) return <ScreenTile key={tile.id} {...shared} />;
           return (
             <VideoTile
@@ -68,6 +80,7 @@ export default function Stage({ stageRef, captureBox, tiles, mainIds, note, isSh
             />
           );
         })}
+        {captureBox ? lines && createPortal(lines, stageRef.current.closest(".room")) : lines}
       </div>
       {overlay && <StatusOverlay overlay={overlay} />}
     </main>

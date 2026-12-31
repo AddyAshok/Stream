@@ -19,16 +19,18 @@ const DEFAULTS = {
  * The look of the reel: settings plus draw(), which the previews and the reel recording share.
  * largeId: the person made larger in the reel. spotlightId: the spotlight on my screen.
  * badge: the channel badge, or null.
+ * recorded: which tiles are in the recording and how large, from features/layout/useLayout.js. The
+ * others keep their video open, so they can come back without a gap.
  * isReady: keep every video open, so a recording has everyone's picture from its first frame.
  * isActive: a preview or a recording is running.
  */
-export function useStudio({ badge, people, screenTiles, largeId, spotlightId, isReady, isActive }) {
+export function useStudio({ recorded, badge, people, screenTiles, largeId, spotlightId, isReady, isActive }) {
   const [settings, setSettings] = useState(DEFAULTS);
   const pool = useRef(null);
   pool.current ??= createVideoPool();
   const meter = useRef(null);
   const latest = useRef({});
-  latest.current = { badge, people, screenTiles, largeId, spotlightId, settings };
+  latest.current = { recorded, badge, people, screenTiles, largeId, spotlightId, settings };
 
   const needsMeter = isActive && settings.layout === "speaker";
   useEffect(() => {
@@ -42,7 +44,7 @@ export function useStudio({ badge, people, screenTiles, largeId, spotlightId, is
 
   // Every render: follow people joining and leaving.
   useEffect(() => {
-    meter.current?.sync(people.filter((p) => !p.hostMuted));
+    meter.current?.sync(people.filter((p) => !p.hostMuted && recorded.tiles.includes(p)));
     const shown = isReady || isActive ? [...people, ...screenTiles].filter((t) => t.stream) : [];
     pool.current.keep(shown.map((t) => t.id));
     shown.forEach((t) => pool.current.videoFor(t));
@@ -51,13 +53,16 @@ export function useStudio({ badge, people, screenTiles, largeId, spotlightId, is
   /** extra: placeholder tiles that only the preview shows. */
   const draw = useRef((ctx, format, extra = []) => {
     const now = latest.current;
+    const { tiles, sharesById, isFull } = now.recorded;
     const isRoom = format === "16:9";
     const { layout, ...look } = now.settings;
-    const speaker = layout === "speaker" ? meter.current?.speakerId() || now.people[0]?.id : "";
-    drawLayout(ctx, format, [...now.people, ...extra], {
+    const speaker = layout === "speaker" ? meter.current?.speakerId() || now.people.find((p) => tiles.includes(p))?.id : "";
+    drawLayout(ctx, format, [...now.people.filter((p) => tiles.includes(p)), ...extra], {
       ...(isRoom ? ROOM_LOOK : look),
       badge: now.badge,
-      screens: now.screenTiles,
+      screens: now.screenTiles.filter((s) => tiles.includes(s)),
+      sharesById,
+      isFull,
       largeId: isRoom ? now.spotlightId : now.largeId || speaker,
       videoFor: pool.current.videoFor,
     });
