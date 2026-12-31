@@ -27,9 +27,10 @@ function startPlace() {
  * The floating layer is outside .stage, so it does not get into recordings.
  * volume: 0 to 1, how loud reactions are for me.
  * allowed: { floating, chat, settings }, from rules.js on the host's side. Only the host gets settings.
+ * extraButton: the host's Specials button, or nothing.
  * isRecording: nobody sees or hears floating reactions. recordedChat: messages to show in a 16:9 recording.
  */
-export default function ChatModes({ canSend, onReact, onChat, volume, allowed, isRecording, recordedChat, onSettings, onBlock }) {
+export default function ChatModes({ canSend, onReact, onChat, volume, allowed, isRecording, recordedChat, onSettings, onBlock, extraButton }) {
   const [mode, setMode] = useState("chat");
   const [floating, setFloating] = useState([]);
   const [room, setRoom] = useState(null);
@@ -101,6 +102,7 @@ export default function ChatModes({ canSend, onReact, onChat, volume, allowed, i
           <button key={id} type="button" className={`btn small ${mode === id ? "active" : ""}`} aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>
         ))}
         {allowed.settings && <button type="button" className="btn small" aria-label="Reaction settings" title="Reaction settings" onClick={() => setIsOpen(true)}><SettingsIcon /></button>}
+        {extraButton}
       </div>
       <div className={css.bar} role="group" aria-label={mode === "react" ? "Send a reaction" : "Send an emoji in the chat"}>
         {Object.entries(EMOJIS).map(([emoji, { label }]) => (

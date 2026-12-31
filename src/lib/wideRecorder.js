@@ -2,9 +2,10 @@ import { RECORDING } from "../config.js";
 import { STR } from "../strings.js";
 import { saveRecording } from "./formatRecorder.js";
 
-const BASE_WINDOW = 5000; // ms; the earliest sound in here shows how far sound and picture clocks are apart
-const MAX_SLEW = 0.001; // the picture follows the sound clock by at most 1 ms per second: nobody sees that
-const HOLE = 200; // ms of lost sound that are filled with silence
+const AVERAGE_OF = 50; // pieces of sound, about half a second
+const MAX_APART = 30; // ms between sound and picture; more is corrected at once
+const MAX_SLEW = 0.001; // below that, the picture follows the sound clock by at most 1 ms per second: nobody sees it
+const OTHER_CLOCK = 5000; // ms; a browser with another clock in its sound
 const HEAD = 65536;
 
 /** Collects a file that is written in order, apart from small corrections near its start. */
@@ -46,13 +47,13 @@ export function createWideRecorder({ format, source, audioTrack, onStop, onError
   // Both kinds wait for the file; each keeps its own order.
   let lastVideo = output.start();
   let lastSound = lastVideo;
-  const now = () => performance.timeOrigin + performance.now();
 
   let startedAt = 0;
   let zero = null; // clock time of the first picture
   let count = 0; // samples since zero
   let base = null; // clock time that belongs to sample 0
-  let arrivals = [];
+  let late = []; // ms, how far the last pieces of sound are behind their place
+  let clockGap = null;
   let lastPicture = null;
   let isStopping = false;
   let hasFailed = false;
@@ -66,31 +67,41 @@ export function createWideRecorder({ format, source, audioTrack, onStop, onError
     stop();
   }
 
+  /** Each piece of sound says when it was made, so a busy page does not matter here. */
+  function madeAt(data) {
+    const time = data.timestamp / 1000;
+    clockGap ??= Math.abs(performance.now() - time) < OTHER_CLOCK ? 0 : performance.now() - time;
+    return performance.timeOrigin + time + clockGap;
+  }
+
   function addSound(data) {
     const rate = data.sampleRate;
-    const length = (data.numberOfFrames / rate) * 1000;
-    const at = now();
-    if (zero === null || at - length < zero) return data.close(); // before the first picture
+    const at = madeAt(data);
+    if (zero === null || at < zero) return data.close(); // before the first picture
     if (base === null) {
       base = zero;
-      count = Math.round(((at - length - zero) / 1000) * rate);
+      count = Math.round(((at - zero) / 1000) * rate);
     }
-    const start = at - length - (count / rate) * 1000; // where sample 0 would be, if this one was on time
-    arrivals.push({ at, start });
-    arrivals = arrivals.filter((a) => a.at > at - BASE_WINDOW);
-    const apart = Math.min(...arrivals.map((a) => a.start)) - base;
-    if (apart > HOLE && at - arrivals[0].at > BASE_WINDOW * 0.6) {
+    late.push(at - base - (count / rate) * 1000);
+    if (late.length > AVERAGE_OF) late.shift();
+    const apart = lateness();
+    if (late.length === AVERAGE_OF && apart > MAX_APART) {
+      // Sound was lost while the computer was busy: silence keeps the rest in its place.
       const missing = Math.round((apart / 1000) * rate);
-      const silence = new AudioSample({ data: new Float32Array(missing * data.numberOfChannels), format: "f32", numberOfChannels: data.numberOfChannels, sampleRate: rate, timestamp: count / rate });
+      add(new AudioSample({ data: new Float32Array(missing * data.numberOfChannels), format: "f32", numberOfChannels: data.numberOfChannels, sampleRate: rate, timestamp: count / rate }));
       count += missing;
-      arrivals = [];
-      add(silence);
+      late = [];
+    } else if (late.length === AVERAGE_OF && apart < -MAX_APART) {
+      late = late.map((ms) => ms + (data.numberOfFrames / rate) * 1000);
+      return data.close(); // too much sound: leave this piece out
     }
     const sample = new AudioSample(data);
     sample.setTimestamp(count / rate);
     count += data.numberOfFrames;
     add(sample);
   }
+  const lateness = () => late.reduce((sum, ms) => sum + ms, 0) / late.length;
+
   function add(sample) {
     lastSound = lastSound.then(() => sound.add(sample)).finally(() => sample.close());
     lastSound.catch(fail);
@@ -107,10 +118,11 @@ export function createWideRecorder({ format, source, audioTrack, onStop, onError
 
   function addPicture({ data, type, at, duration }, meta) {
     zero ??= at;
-    if (base !== null && arrivals.length > 1) {
-      const apart = Math.min(...arrivals.map((a) => a.start)) - base;
+    if (late.length === AVERAGE_OF) {
       const step = MAX_SLEW * duration;
-      if (Math.abs(apart) < HOLE) base += Math.max(-step, Math.min(step, apart));
+      const move = Math.max(-step, Math.min(step, lateness()));
+      base += move;
+      late = late.map((ms) => ms - move);
     }
     const time = Math.max(0, at - (base ?? zero)) / 1000;
     const packet = new EncodedPacket(new Uint8Array(data), type, time, duration / 1000);

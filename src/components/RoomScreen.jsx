@@ -17,6 +17,8 @@ import Stage from "./Stage.jsx";
 import { overlayFor } from "./StatusOverlay.jsx";
 import TopBar from "./TopBar.jsx";
 import ChatModes from "../features/reactions/ChatModes.jsx";
+import SpecialEffects from "../features/specials/SpecialEffects.jsx";
+import SpecialsButton from "../features/specials/SpecialsButton.jsx";
 import InviteControl from "../features/invites/InviteControl.jsx";
 import HiddenTiles from "../features/layout/HiddenTiles.jsx";
 import LayoutPanel from "../features/layout/LayoutPanel.jsx";
@@ -289,6 +291,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
           onSend={sendChat}
           chatModes={
             <ChatModes
+              extraButton={isHost && <SpecialsButton disabled={phase !== "joined" || !isLive} onSend={actions.sendSpecial} />}
               canSend={phase === "joined" && isLive}
               onReact={actions.sendReaction}
               onChat={sendChat}
@@ -321,6 +324,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
             </PeoplePanel>
           }
         />
+        <SpecialEffects hostId={people.find((p) => p.isHost)?.id} volume={isCapturing || audio.isSilent || audio.isAllMuted ? 0 : audio.volume ?? 1} isPaused={isCapturing} />
       </div>
       {showCallEnded && <CallEnded roomId={roomId} isRecorderBusy={recorder.recording} />}
       <HiddenTiles tiles={layout.hiddenTiles} audio={audio} isVisible={Boolean(capture?.isClean)} />

@@ -1,0 +1,31 @@
+.popup { position: fixed; z-index: 11; display: grid; gap: 10px; width: min(380px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); padding: 14px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 8px 30px rgb(0 0 0 / 0.5); }
+.header { display: flex; align-items: center; justify-content: space-between; }
+.header h2 { font-size: 17px; }
+.popup h3 { margin-bottom: 6px; color: var(--muted); font-size: 13px; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.item { display: grid; justify-items: center; gap: 4px; min-width: 0; min-height: 62px; padding: 7px 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--text); font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; }
+.item span { font-size: 26px; line-height: 1.1; }
+.item:hover:not(:disabled) { border-color: #ffc83d; }
+.item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.item:disabled { opacity: 0.4; cursor: default; }
+
+.layer { position: fixed; inset: 0; z-index: 12; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: #fff; pointer-events: none; }
+.sparks i { position: absolute; display: block; will-change: transform; }
+.floating { position: absolute; display: grid; align-content: center; justify-items: center; border-radius: 50%; translate: -50% 0; animation: rise ease-out forwards; }
+.floating span { font-size: 0.42em; line-height: 1.1; }
+.floating small { max-width: 92%; overflow: hidden; font-size: max(9px, 0.125em); font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.plate { border: max(3px, 0.04em) solid #d9a520; background: radial-gradient(circle, #fffaf0 0 58%, #efe2c4 60% 62%, #fff6e3 64%); color: #4a3410; box-shadow: 0 6px 18px rgb(0 0 0 / 0.4); }
+.badge { border: 3px solid #ffc83d; background: radial-gradient(circle, #2b2540, #12101c); box-shadow: 0 0 22px rgb(255 200 61 / 0.75), inset 0 0 14px rgb(255 200 61 / 0.35); }
+.banner { position: absolute; left: 50%; max-width: calc(100vw - 24px); margin: 0; padding: 8px 18px; border: 1px solid #ffc83d; border-radius: 99px; overflow: hidden; background: rgb(18 16 28 / 0.92); font-size: 16px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; translate: -50% 0; animation: banner ease both; }
+.glow { position: absolute; border-radius: 12px; box-shadow: inset 0 0 0 4px #ffc83d, inset 0 0 30px rgb(255 200 61 / 0.8); animation: glow ease both; }
+@keyframes rise {
+  0% { opacity: 0; transform: scale(0.4); }
+  12% { opacity: 1; transform: scale(1.08); }
+  20% { transform: scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(var(--rise)); }
+}
+@keyframes banner { 0% { opacity: 0; transform: translateY(-14px); } 12%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes glow { 0%, 100% { opacity: 0; } 20%, 60% { opacity: 1; } }
+@keyframes show { 0%, 100% { opacity: 0; } 10%, 85% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .floating, .banner { animation-name: show; } }

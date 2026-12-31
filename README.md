@@ -307,6 +307,14 @@ reactions. The host's settings button (Chat tab) opens **Reaction settings**: tu
 block single participants, and include the chat in recordings (normally off). The settings are saved with the room in the
 host's browser, and the host's app checks every reaction against them (at most one per person every 300 ms). The code is in `src/features/reactions/`.
 
+### Host Specials
+
+**Specials** in the same place (host only) opens 21 larger reactions: food on a plate, or a gold badge with a fanfare, both with
+sparks and a banner for everyone. They work whatever the reaction settings are, also during a recording, and are never in the
+video. Someone with their sound off sees them without sound. With "reduce motion" turned on in the system, nothing shakes and there
+are only 10 sparks. At most 40 sparks fly at once, so large bursts of 60 come in two waves. Only the host's app can send them; the
+same message from a participant is ignored. The code is in `src/features/specials/`.
+
 ## Channel badge
 
 The host can put a YouTube channel name and logo on every tile: side panel > People > **Channel badge**.

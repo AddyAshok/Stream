@@ -15,7 +15,7 @@ import { encoderConfig } from "./wideEncoder.js";
 const STEP = 1000 / RECORDING.fps;
 const MAX_WAITING = 12; // finished pictures that are not used yet; more would only fill the memory
 const MAX_ENCODING = 30;
-const MAX_LATE = 600; // ms
+const MAX_LATE = 100; // ms; pictures are drawn with what is there now, so catching up more would move them against the sound
 const WARM_UP_MS = 6000; // some computers need seconds until the first encoded picture
 const WARM_UP_PICTURES = 3;
 const KEY_EVERY = RECORDING.fps * 2;

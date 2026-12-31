@@ -3,6 +3,7 @@ import { roomLink } from "../features/invites/links.js";
 import { createInviteRules } from "../features/invites/rules.js";
 import { createLayoutRules } from "../features/layout/rules.js";
 import { isEmojiMessage, isReaction } from "../features/reactions/reactions.js";
+import { isSpecial, MIN_GAP_MS as SPECIAL_GAP_MS } from "../features/specials/specials.js";
 import { createReactionRules } from "../features/reactions/rules.js";
 import { createMesh } from "./mesh.js";
 import { loadRoom, saveRoom } from "./roomStore.js";
@@ -21,7 +22,7 @@ const cleanTrackId = (id) => (typeof id === "string" ? id.slice(0, 100) : "");
  * Participants only send requests; status, member list, mute and chat go out from here.
  *
  * Participant -> host: join, request, media, chat, reaction, invite, relay, leave
- * Host -> participant: welcome, denied, rejected, approved, meeting, chat, reaction, invite-link, closed
+ * Host -> participant: welcome, denied, rejected, approved, meeting, chat, reaction, special, invite-link, closed
  */
 export function createHostSession({ roomId, name, getOutgoingStream, handlers }) {
   const selfId = `hr-${roomId}`;
@@ -176,6 +177,16 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     const message = { type: "reaction", name: from.name, emoji };
     joined().forEach((c) => c !== from && send(c, message));
     handlers.onReaction(message);
+  }
+
+  /** Only the host's own app calls this. A "special" message from a participant is ignored. */
+  let nextSpecialAt = 0;
+  function sendSpecial(special) {
+    if (room.status !== "ongoing" || !isSpecial(special) || Date.now() < nextSpecialAt) return;
+    nextSpecialAt = Date.now() + SPECIAL_GAP_MS;
+    const message = { type: "special", special, name: self.name };
+    joined().forEach((c) => send(c, message));
+    handlers.onSpecial(message);
   }
 
   /** Every step is checked here; without permission there is no link and no entry in the activity list. */
@@ -362,6 +373,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     setScreen: screens.setLocal,
     sendChat: (text) => relayChat(self, text),
     sendReaction: (emoji) => relayReaction(self, emoji),
+    sendSpecial,
     replaceTrack: mesh.replaceTrack,
     getDecodedFrames: mesh.decodedFrames,
     getLinks: mesh.links,

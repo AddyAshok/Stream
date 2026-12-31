@@ -235,6 +235,8 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       handlers.onState({ inviteAccess });
     } else if (msg.type === "reaction") {
       handlers.onReaction(msg);
+    } else if (msg.type === "special") {
+      handlers.onSpecial(msg);
     } else if (msg.type === "closed") {
       finish(msg.reason);
     }
