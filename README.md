@@ -270,6 +270,14 @@ src/
   lib/formatRecorder.js      one recording: MediaRecorder and download
 ```
 
+## Channel badge
+
+The host can put a YouTube channel name and logo on every tile: side panel > People > **Channel badge**.
+Only the host sees it, and it is part of the host's 16:9 and 9:16 recordings. Nothing about it is sent to
+participants. The settings are saved for each room in the host's browser, and a new room starts with the last ones.
+Show or hide, the name and the logo are locked while recording. In recordings the badge moves inwards on tiles at the
+edge of the video, so cutting the edges off does not remove it.
+
 ## Record class
 
 "Record class" on the start screen records your screen with your camera in a corner. It is separate from the interview room: all its code is in `src/features/class-recording/`, with its own streams, recorder and text.

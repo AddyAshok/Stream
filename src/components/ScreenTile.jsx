@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import ChannelBadge from "./ChannelBadge.jsx";
 import { useFullView } from "../hooks/useFullView.js";
 import { themeStyle } from "../lib/tileThemes.js";
 import { ShareIcon } from "./Icons.jsx";
@@ -6,7 +7,7 @@ import { usePlaying } from "../hooks/usePlaying.js";
 import { STR } from "../strings.js";
 
 /** The shared screen, never cropped, with a label and a full screen button above it. */
-export default function ScreenTile({ tile, style, isMain, audio, isCaptured }) {
+export default function ScreenTile({ tile, style, isMain, audio, isCaptured, badge }) {
   const tileRef = useRef(null);
   const videoRef = useRef(null);
   const volume = audio.tileVolume(tile.id); // 0 while lib/callAudio.js plays the sound
@@ -32,6 +33,7 @@ export default function ScreenTile({ tile, style, isMain, audio, isCaptured }) {
         <video ref={videoRef} autoPlay playsInline muted={isMuted} />
         {!tile.stream && <p className="tile-placeholder">{STR.screenTile.loadingTheSharedScreen}</p>}
         {isEndless && <p className="tile-placeholder">{STR.screenTile.everyoneCanSeeYourWhole}</p>}
+        {badge && <ChannelBadge badge={badge} isCaptured={isCaptured} />}
       </div>
     </section>
   );

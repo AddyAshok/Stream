@@ -95,11 +95,15 @@ function clipTile(ctx, box, color, radius = 22) {
   ctx.textBaseline = "middle";
 }
 
+const labelSize = (height, format) => Math.max(16, Math.min(format === "9:16" ? 36 : 27, height / 12)); // reels are watched on small screens
+
+/** Height at the bottom of a person's tile that the name label uses. */
+export const nameLabelSpace = (box, format) => labelSize(box.height, format) * 2.4 + 8;
+
 /** One person in their own frame: video, or a plain tile with the name while there is no picture. */
 export function drawPersonTile(ctx, tile, video, outerBox, options) {
   const box = drawFrame(ctx, tile.color, outerBox, options.format);
-  const largest = options.format === "9:16" ? 36 : 27; // reels are watched on small screens
-  const size = Math.max(16, Math.min(largest, box.height / 12));
+  const size = labelSize(box.height, options.format);
   const hasPicture = tile.stream && tile.videoOn && video.videoWidth;
   clipTile(ctx, box, tile.stream ? COLORS.tile : COLORS.waiting, box.radius);
   if (hasPicture) {
@@ -114,9 +118,11 @@ export function drawPersonTile(ctx, tile, video, outerBox, options) {
   ctx.restore();
 }
 
+export const SCREEN_HEADER = 60;
+
 /** Shared screen, never cropped. The label sits above it, so it covers nothing. */
 export function drawScreenTile(ctx, tile, video, box) {
-  const header = 60;
+  const header = SCREEN_HEADER;
   clipTile(ctx, box, COLORS.tile);
   ctx.font = font(27);
   ctx.fillStyle = COLORS.text;

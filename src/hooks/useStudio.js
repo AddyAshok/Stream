@@ -18,16 +18,17 @@ const DEFAULTS = {
 /**
  * The look of the reel: settings plus draw(), which the previews and the reel recording share.
  * largeId: the person made larger in the reel. spotlightId: the spotlight on my screen.
+ * badge: the channel badge, or null.
  * isReady: keep every video open, so a recording has everyone's picture from its first frame.
  * isActive: a preview or a recording is running.
  */
-export function useStudio({ people, screenTiles, largeId, spotlightId, isReady, isActive }) {
+export function useStudio({ badge, people, screenTiles, largeId, spotlightId, isReady, isActive }) {
   const [settings, setSettings] = useState(DEFAULTS);
   const pool = useRef(null);
   pool.current ??= createVideoPool();
   const meter = useRef(null);
   const latest = useRef({});
-  latest.current = { people, screenTiles, largeId, spotlightId, settings };
+  latest.current = { badge, people, screenTiles, largeId, spotlightId, settings };
 
   const needsMeter = isActive && settings.layout === "speaker";
   useEffect(() => {
@@ -55,6 +56,7 @@ export function useStudio({ people, screenTiles, largeId, spotlightId, isReady, 
     const speaker = layout === "speaker" ? meter.current?.speakerId() || now.people[0]?.id : "";
     drawLayout(ctx, format, [...now.people, ...extra], {
       ...(isRoom ? ROOM_LOOK : look),
+      badge: now.badge,
       screens: now.screenTiles,
       largeId: isRoom ? now.spotlightId : now.largeId || speaker,
       videoFor: pool.current.videoFor,

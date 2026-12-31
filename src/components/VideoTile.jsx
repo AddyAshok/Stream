@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import ChannelBadge from "./ChannelBadge.jsx";
 import PersonCard from "./PersonCard.jsx";
 import { CameraIcon, CameraOffIcon, ExitFullScreenIcon, FullScreenIcon, MicIcon, MicOffIcon, ShareIcon, SoundIcon, SoundOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
 import { usePlaying } from "../hooks/usePlaying.js";
@@ -65,7 +66,7 @@ function DeviceState({ on, name, onIcon: OnIcon, offIcon: OffIcon }) {
 }
 
 /** One person: 16:9 tile with name badge, mic state and actions. */
-export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSpotlight, onHostMute }) {
+export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSpotlight, onHostMute, badge, isCaptured }) {
   const { stream, name, micOn, videoOn, hostMuted, isLocal, mirrored } = tile;
   const tileRef = useRef(null);
   const { isFull, isCovering, toggle } = useFullView(tileRef);
@@ -112,6 +113,7 @@ export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSp
         // Someone with mic and camera off has nothing to connect yet, so their tile is simply complete.
         <PersonCard name={name} isCameraOff={!videoOn} isConnecting={!isLocal && !stream && (videoOn || micOn)} />
       )}
+      {badge && <ChannelBadge badge={badge} isCaptured={isCaptured} />}
       <TileActions tile={tile} audio={audio} isMain={isMain} isFull={isFull} onSpotlight={onSpotlight} onHostMute={onHostMute} onFullScreen={toggle} />
       <div className="tile-labels">
         {tile.isSharing && <p className="tile-sharing"><ShareIcon />{STR.videoTile.screenSharing}</p>}

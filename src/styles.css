@@ -379,6 +379,14 @@ input, textarea {
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .recording-options select, .setting select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); font: inherit; }
 
+/* ---- Channel badge: only on the host's page ---- */
+.channel-badge { position: absolute; z-index: 1; max-width: none; pointer-events: none; user-select: none; }
+.channel-badge.in-top-row ~ .tile-actions { top: var(--badge-bottom); }
+.badge-settings { display: grid; gap: 10px; }
+.badge-settings .btn.disabled { opacity: 0.5; pointer-events: none; }
+.badge-colors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.badge-color { min-height: 0; height: 38px; padding: 4px; }
+
 /* ---- Recording preview ---- */
 .preview-modal {
   width: min(860px, calc(100vw - 24px));

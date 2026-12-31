@@ -1,4 +1,5 @@
-import { drawCover, drawPersonTile, drawScreenTile } from "./canvasTiles.js";
+import { drawChannelBadge } from "./channelBadge.js";
+import { drawCover, drawPersonTile, drawScreenTile, nameLabelSpace, SCREEN_HEADER } from "./canvasTiles.js";
 import { sharersFirst } from "./buildTiles.js";
 import { FORMATS, recordLayout } from "./recordLayout.js";
 
@@ -30,10 +31,10 @@ function resize({ x, y, width, height }, percent) {
  * is a true miniature of the recording.
  *
  * everyone: person tiles from buildTiles.js
- * options: { screens, largeId, background, transparency, phoneFit, badges, frameSize, videoFor }
+ * options: { screens, largeId, background, transparency, phoneFit, badges, badge, frameSize, videoFor }
  */
 export function drawLayout(ctx, format, everyone, options) {
-  const { screens, largeId, background, transparency, phoneFit, badges, frameSize, videoFor } = options;
+  const { screens, largeId, background, transparency, phoneFit, badges, badge, frameSize, videoFor } = options;
   const participants = screens.length ? sharersFirst(everyone) : everyone; // as in the room
   const [width, height] = FORMATS[format];
   const scale = ctx.canvas.width / width;
@@ -49,7 +50,21 @@ export function drawLayout(ctx, format, everyone, options) {
     participants.forEach((person, i) => {
       drawPersonTile(target, person, videoFor(person), resize(boxes.tiles[i], frameSize), { format, phoneFit, badges, scratch: blur });
     });
-  if (!transparency) return drawPeople(ctx);
+  // On top of everything, so see-through tiles keep a clear badge.
+  const drawBadges = () => {
+    if (!badge) return;
+    const frame = { x: 0, y: 0, width, height };
+    const minHeight = 26;
+    boxes.screens.forEach((box) => drawChannelBadge(ctx, badge, { ...box, y: box.y + SCREEN_HEADER, height: box.height - SCREEN_HEADER }, { minHeight, frame }));
+    participants.forEach((_, i) => {
+      const box = resize(boxes.tiles[i], frameSize);
+      drawChannelBadge(ctx, badge, box, { minHeight, frame, bottom: nameLabelSpace(box, format) });
+    });
+  };
+  if (!transparency) {
+    drawPeople(ctx);
+    return drawBadges();
+  }
 
   // See-through tiles: draw them solid on their own layer first, then blend that layer once.
   if (layer.width !== ctx.canvas.width) Object.assign(layer, { width: ctx.canvas.width, height: ctx.canvas.height });
@@ -61,4 +76,5 @@ export function drawLayout(ctx, format, everyone, options) {
   ctx.globalAlpha = 1 - transparency / 100;
   ctx.drawImage(layer, 0, 0, width, height);
   ctx.globalAlpha = 1;
+  drawBadges();
 }

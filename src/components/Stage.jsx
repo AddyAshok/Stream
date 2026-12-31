@@ -39,7 +39,7 @@ function focusStyles(tiles, mainIds, { width, height }) {
 }
 
 /** All tiles stay in one container in the same order, so changing layout never restarts a video. */
-export default function Stage({ stageRef, captureBox, tiles, mainIds, note, isSharing, onStopSharing, overlay, audio, onSpotlight, onHostMute }) {
+export default function Stage({ stageRef, captureBox, tiles, mainIds, note, isSharing, onStopSharing, overlay, audio, onSpotlight, onHostMute, badge }) {
   const areaRef = useRef(null);
   const size = useElementSize(areaRef);
   const speaking = useSpeaking(tiles);
@@ -56,8 +56,8 @@ export default function Stage({ stageRef, captureBox, tiles, mainIds, note, isSh
       )}
       <div className="tiles" ref={areaRef} style={styles.container}>
         {tiles.map((tile, i) => {
-          const shared = { tile, style: styles.tiles[i], isMain: mainIds.includes(tile.id), audio };
-          if (tile.isScreen) return <ScreenTile key={tile.id} {...shared} isCaptured={Boolean(captureBox)} />;
+          const shared = { tile, style: styles.tiles[i], isMain: mainIds.includes(tile.id), audio, badge, isCaptured: Boolean(captureBox) };
+          if (tile.isScreen) return <ScreenTile key={tile.id} {...shared} />;
           return (
             <VideoTile
               key={tile.id}

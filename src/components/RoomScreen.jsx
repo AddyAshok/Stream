@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import AudioMenu from "./AudioMenu.jsx";
 import CallEnded from "./CallEnded.jsx";
 import CaptureBar from "./CaptureBar.jsx";
+import ChannelBadgeSettings from "./ChannelBadgeSettings.jsx";
 import DebugPanel, { useDebugPanel } from "./DebugPanel.jsx";
 import Controls from "./Controls.jsx";
 import HintBar from "./HintBar.jsx";
@@ -17,6 +18,7 @@ import { overlayFor } from "./StatusOverlay.jsx";
 import TopBar from "./TopBar.jsx";
 import { useCallAudio } from "../hooks/useCallAudio.js";
 import { useCallTimer } from "../hooks/useCallTimer.js";
+import { useChannelBadge } from "../hooks/useChannelBadge.js";
 import { useCaptureBox } from "../hooks/useCaptureBox.js";
 import { useKeepPlaying } from "../hooks/useKeepPlaying.js";
 import { useLandscape } from "../hooks/useLandscape.js";
@@ -113,7 +115,9 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
   // The reel always includes the screen, and ignores my spotlight unless I ask for it.
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const channel = useChannelBadge(roomId, isHost); // only on the host's screen and recordings; never sent
   const studio = useStudio({
+    badge: channel.badge,
     people,
     screenTiles,
     largeId: recordOptions.followSpotlight && hasSpotlight ? spotlight.spotlightId : "",
@@ -241,6 +245,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
           overlay={showCallEnded ? null : overlay}
           audio={audio}
           onSpotlight={spotlight.toggle}
+          badge={channel.badge}
           onHostMute={isHost ? actions.setHostMuted : null}
         />
         <Sidebar
@@ -265,6 +270,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
                 onChange={(patch) => setRecordOptions((old) => ({ ...old, ...patch }))}
                 isRecording={recorder.recording || recorder.starting}
               />
+              {isHost && <ChannelBadgeSettings settings={channel.settings} onChange={channel.change} isRecording={recorder.recording || recorder.starting} />}
             </PeoplePanel>
           }
         />
