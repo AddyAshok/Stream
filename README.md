@@ -309,11 +309,14 @@ host's browser, and the host's app checks every reaction against them (at most o
 
 ### Host Specials
 
-**Specials** in the same place (host only) opens 21 larger reactions: food on a plate, or a gold badge with a fanfare, both with
-sparks and a banner for everyone. They work whatever the reaction settings are, also during a recording, and are never in the
-video. Someone with their sound off sees them without sound. With "reduce motion" turned on in the system, nothing shakes and there
-are only 10 sparks. At most 40 sparks fly at once, so large bursts of 60 come in two waves. Only the host's app can send them; the
-same message from a participant is ignored. The code is in `src/features/specials/`.
+**Specials** in the same place (host only) opens large effects for everyone: food, celebrations, surprises, a storm and heavy rain,
+two dancers, and 33 emotions with a drawn boy. Each one appears once over the whole stage, with a banner and a short gold glow on the
+host's tile. They work whatever the reaction settings are, also during a recording, and are never in the video. Someone with their
+sound off sees them without sound. With "reduce motion" turned on in the system, nothing shakes or flashes, and there are fewer
+sparks and less rain. Only the host's app can send them; the same message from a participant is ignored.
+
+The code is in `src/features/specials/`: `specials.js` has the list, `Character.jsx` the drawings (one line per emotion), and
+`sounds.js` every sound in one table. All sounds are made in the browser; to use a recording, put its address into that table.
 
 ## Channel badge
 

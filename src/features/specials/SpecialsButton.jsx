@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePopup } from "../layout/usePopup.js";
+import { Character } from "./Character.jsx";
 import { GROUPS, MIN_GAP_MS } from "./specials.js";
 import css from "./specials.module.css";
 
@@ -17,9 +18,9 @@ function SpecialsPopup({ anchor, disabled, onSend, onClose }) {
         <section key={name} aria-label={name}>
           <h3>{name}</h3>
           <div className={css.grid}>
-            {Object.entries(items).map(([id, [emoji, label]]) => (
+            {items.map(({ id, kind, emoji, label }) => (
               <button key={id} type="button" className={css.item} disabled={disabled} onClick={(e) => onSend(id) && !e.shiftKey && close()}>
-                <span aria-hidden="true">{emoji}</span>{label}
+                <span aria-hidden="true">{kind === "emotion" ? <Character emotion={id} /> : emoji}</span>{label}
               </button>
             ))}
           </div>
