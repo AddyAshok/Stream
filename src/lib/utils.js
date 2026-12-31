@@ -1,4 +1,6 @@
-// localStorage private mode ya block hone par throw kar sakta hai, isliye wrappers.
+import { STR } from "../strings.js";
+
+// localStorage can throw in private mode or when blocked, hence the wrappers.
 export function readStore(key) {
   try {
     return localStorage.getItem(key) || "";
@@ -16,11 +18,11 @@ export function writeStore(key, value) {
   }
 }
 
-// Role ke hisaab se alag key, taaki ek hi browser mein test karne par naam mix na hon.
+// A separate key per role, so names do not mix when testing in one browser.
 export const loadName = (role) => readStore(`name-${role}`);
 export const saveName = (role, name) => writeStore(`name-${role}`, name);
 
-// Host login sirf is tab ke liye yaad rehta hai (refresh par bacha rehta hai).
+// The host login is remembered for this tab only (it survives a refresh).
 const LOGIN_KEY = "host-logged-in";
 
 export function isHostLoggedIn() {
@@ -36,7 +38,7 @@ export function setHostLoggedIn(on) {
     if (on) sessionStorage.setItem(LOGIN_KEY, "1");
     else sessionStorage.removeItem(LOGIN_KEY);
   } catch {
-    // Storage block hai: refresh par password dobara poocha jayega.
+    // Storage is blocked: the password is asked for again after a refresh.
   }
 }
 
@@ -48,8 +50,8 @@ export function createId(length) {
 
 export const createRoomId = () => createId(12);
 
-/** Is browser ki pehchaan: refresh ke baad wahi participant apni jagah wapas le sakta hai. */
-let ownId = ""; // storage block ho to bhi page khula rehne tak id wahi rahe
+/** Identifies this browser, so the same participant gets their place back after a refresh. */
+let ownId = ""; // keeps the id the same while the page is open, even when storage is blocked
 export function deviceId() {
   ownId ||= readStore("device-id") || createId(20);
   writeStore("device-id", ownId);
@@ -58,11 +60,11 @@ export function deviceId() {
 
 export const isValidRoomId = (id) => /^[A-Za-z0-9]{8,64}$/.test(id || "");
 
-/** Har invite ka apna link hota hai; token ke bina interviewer andar nahi aane deta. */
+/** Every invite has its own link; without the token the interviewer's app lets nobody in. */
 export const inviteLink = (roomId, token) =>
   `${window.location.origin}${window.location.pathname}?r=${roomId}&i=${token}`;
 
-export const cleanName = (name, fallback = "Participant") => String(name || "").trim().slice(0, 60) || fallback;
+export const cleanName = (name, fallback = STR.utils.participant) => String(name || "").trim().slice(0, 60) || fallback;
 
 export function formatDuration(seconds) {
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
@@ -107,6 +109,6 @@ export function downloadBlob(blob, filename) {
   document.body.append(link);
   link.click();
   link.remove();
-  // Browser ko download shuru karne ka time do, phir memory free karo.
+  // Give the browser time to start the download, then free the memory.
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

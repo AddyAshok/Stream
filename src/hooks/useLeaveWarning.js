@@ -1,12 +1,12 @@
 import { useEffect } from "react";
 
-/** Call active ho to tab band/refresh karne se pehle browser warning dikhata hai. */
+/** During a call, the browser warns before the tab is closed or refreshed. */
 export function useLeaveWarning(active) {
   useEffect(() => {
     if (!active) return;
     const warn = (e) => {
       e.preventDefault();
-      e.returnValue = ""; // purane browsers ke liye
+      e.returnValue = ""; // for older browsers
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);

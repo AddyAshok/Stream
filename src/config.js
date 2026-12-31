@@ -1,10 +1,10 @@
 // ---- Host login ----
-// DHYAN DO: ye sirf ek basic gate hai, asli security nahi. Password browser ko bheji
-// gayi JavaScript mein hota hai, isliye koi bhi source dekh kar use nikaal sakta hai.
-// Asli security ke liye server par login chahiye. Yahan koi important password mat daalo.
+// NOTE: this is only a basic gate, not real security. The password is in the JavaScript
+// sent to the browser, so anyone who reads the source can find it.
+// Real security needs a login on a server. Do not put an important password here.
 export const HOST_PASSWORD = "Real@7777";
 
-// ---- Camera aur mic ----
+// ---- Camera and mic ----
 export const MEDIA_CONSTRAINTS = {
   video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
   // Browser noise cancellation, for everyone on laptop and phone.
@@ -37,14 +37,14 @@ export const MIC_PROCESSING = {
 };
 
 // ---- Meeting ----
-export const MAX_PARTICIPANTS = 6; // interviewer ko milakar
+export const MAX_PARTICIPANTS = 6; // including the interviewer
 
 // ---- Call quality ----
-// Har participant ko alag video jaata hai, isliye log badhne par har ek ka bitrate kam hota hai.
-// Index = doosre logon ki ginti - 1.
+// Everyone gets their own copy of the video, so the bitrate of each falls as more people join.
+// Index = number of other people - 1.
 export const CALL_VIDEO_BITRATES = [2_500_000, 2_500_000, 2_500_000, 700_000, 500_000];
-export const HALF_SIZE_FROM = 4; // itne ya zyada doosre log hon to camera aadhe size mein jaata hai
-export const VIDEO_CODECS = ["VP9", "VP8"]; // pasand ke order mein
+export const HALF_SIZE_FROM = 4; // with this many other people or more, the camera is sent at half size
+export const VIDEO_CODECS = ["VP9", "VP8"]; // in order of preference
 
 // ---- Recording ----
 export const RECORDING = {
@@ -92,9 +92,9 @@ export const RELAY_VIDEO = [
   { upTo: Infinity, bitrate: 250_000, shrink: 3, fps: 15 },
 ];
 
-export const RETRY_MS = 3000; // connection aur signaling retry
-export const ANSWER_TIMEOUT_MS = 20000; // itni der jawab na aaye to dobara try karo
+export const RETRY_MS = 3000; // retry of connections and signaling
+export const ANSWER_TIMEOUT_MS = 20000; // no answer for this long: try again
 export const NO_REPLY_MS = 8000; // the free PeerJS server sometimes loses a message: call again after this
-export const DEAD_CONNECTION_MS = 6000; // itni der network gayab rahe to seat khaali karo
-export const HOST_GRACE_MS = 60000; // interviewer itni der gayab rahe to meeting chhod do
+export const DEAD_CONNECTION_MS = 6000; // network gone for this long: free the seat
+export const HOST_GRACE_MS = 60000; // interviewer gone for this long: leave the meeting
 export const MAX_CHAT_LENGTH = 2000;

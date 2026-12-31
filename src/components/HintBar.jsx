@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { STR } from "../strings.js";
 
 function wasClosed(storageKey) {
   try {
@@ -25,7 +26,7 @@ export default function HintBar({ storageKey, children }) {
   return (
     <p className="hint-bar" role="status">
       <span>{children}</span>
-      <button className="btn small" type="button" aria-label="Close" onClick={close}>X</button>
+      <button className="btn small" type="button" aria-label={STR.common.close} onClick={close}>X</button>
     </p>
   );
 }

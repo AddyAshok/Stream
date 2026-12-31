@@ -6,6 +6,7 @@ import { createFrameReader, createSoundReader, decodeSound, openInput } from "./
 import { LEVEL_RATE, createMixer } from "./mixer.js";
 import { projectLength } from "./model.js";
 import { AUDIO } from "./presets.js";
+import { STR } from "../../strings.js";
 
 /** Everything slow runs here, so the editor stays quick: reading files, mixing sound and exporting. */
 const library = new Map(); // media id -> { blob, duration, hasAudio, levels, noise, lut, mask }
@@ -25,7 +26,7 @@ async function openTarget(name) {
     access.truncate(0);
     const writable = new WritableStream({
       write: ({ data, position }) => {
-        if (access.write(data, { at: position }) < data.byteLength) throw new Error("There is not enough free disk space.");
+        if (access.write(data, { at: position }) < data.byteLength) throw new Error(STR.editorworker.thereIsNotEnoughFree);
       },
     });
     return {
@@ -49,7 +50,7 @@ async function openTarget(name) {
 /** Details of a video or sound file: size, length, loudness over time and background noise. */
 async function inspect({ blob }, id, progress) {
   const input = openInput(blob);
-  if (!(await input.canRead())) throw new Error("This file type is not supported. Use MP4, MOV, WebM, MP3, WAV or M4A.");
+  if (!(await input.canRead())) throw new Error(STR.editorworker.thisFileTypeIsNot);
   const video = await input.getPrimaryVideoTrack();
   const audio = await input.getPrimaryAudioTrack();
   const duration = await input.computeDuration();
@@ -88,7 +89,7 @@ async function convert({ blob, name, proxy }, id, progress) {
       output: new Output({ format: new Mp4OutputFormat({ fastStart: false }), target: out.target }),
       ...(proxy ? { video: { height: 540, codec: "avc", bitrate: 1.5e6, keyFrameInterval: 0.5, fit: "contain" }, audio: { discard: true } } : {}),
     });
-    if (!conversion.isValid) throw new Error("This file could not be converted.");
+    if (!conversion.isValid) throw new Error(STR.editorworker.thisFileCouldNotBe);
     conversion.onProgress = (p) => {
       if (cancelled.has(id)) conversion.cancel();
       progress(p);
@@ -135,18 +136,18 @@ async function loadAssets(project) {
 /** Renders [from, to) of the project to one MP4 (H.264 + AAC). */
 async function exportVideo({ project, name, width, height, fps, videoBitrate, audioBitrate, from, to }, id, progress) {
   const end = Math.min(to, projectLength(project));
-  if (end <= from) throw new Error("The timeline is empty.");
-  if (!globalThis.VideoEncoder) throw new Error("This browser cannot export video. Use a recent version of Chrome or Edge.");
+  if (end <= from) throw new Error(STR.editorworker.theTimelineIsEmpty);
+  if (!globalThis.VideoEncoder) throw new Error(STR.editorworker.thisBrowserCannotExportVideo);
   if (!(await canEncodeVideo("avc", { width, height, bitrate: videoBitrate, frameRate: fps }))) {
-    throw new Error(`This device cannot make H.264 video at ${width}x${height}, ${fps} fps. Choose a lower resolution or 30 fps.`);
+    throw new Error(STR.editorworker.thisDeviceCannotMakeH(width, height, fps));
   }
   if (!(await canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: RATE, bitrate: audioBitrate }))) {
-    throw new Error("This browser cannot make AAC sound. Use Chrome or Edge on Windows or Mac.");
+    throw new Error(STR.editorworker.thisBrowserCannotMakeAac);
   }
   let gain = 0;
   let before = null;
   if (project.normalize) {
-    before = await measure(project, from, end, id, (p) => progress(p * 0.08, "Measuring sound"));
+    before = await measure(project, from, end, id, (p) => progress(p * 0.08, STR.editorworker.measuringSound));
     if (Number.isFinite(before.lufs)) gain = Math.min(20, AUDIO.targetLufs - before.lufs);
   }
   const limit = createLimiter(gain, AUDIO.ceilingDb);
@@ -199,7 +200,7 @@ async function exportVideo({ project, name, width, height, fps, videoBitrate, au
       }
       drawProject(ctx, project, time, frames, assets);
       await video.add(i / fps, 1 / fps);
-      if (i % 5 === 0) progress(0.08 + (0.92 * i) / total, "Making the video");
+      if (i % 5 === 0) progress(0.08 + (0.92 * i) / total, STR.editorworker.makingTheVideo);
     }
     await output.finalize();
     const saved = await out.finish();

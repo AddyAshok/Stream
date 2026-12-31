@@ -5,7 +5,7 @@ import RoomScreen from "./RoomScreen.jsx";
 
 /** A participant sees the lobby first; nothing connects before Join. Mic and camera carry over into the room. */
 export default function RoomEntry({ isHost, name, onName, ...room }) {
-  const media = useLocalMedia({ isHost });
+  const media = useLocalMedia();
   const [isJoined, setIsJoined] = useState(isHost);
 
   if (!isJoined) {

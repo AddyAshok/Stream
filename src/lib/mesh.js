@@ -1,17 +1,18 @@
 import { ANSWER_TIMEOUT_MS, DEAD_CONNECTION_MS, DIRECT_RETRY_MS, NO_REPLY_MS, RETRY_MS } from "../config.js";
+import { describeLink } from "./linkStats.js";
 import { candidateTypes, logJoin } from "./joinLog.js";
 import { preferVideoCodecs, tuneVideo } from "./videoQuality.js";
 
 /**
- * Har participant ka baaki sab se seedha video/audio connection.
+ * Direct video and audio connections from each participant to all the others.
  *
- * Interviewer ki bheji member list hi sach hai: jo list mein nahi, uski call answer nahi hoti.
- * Har joda mein baad mein aane wala (bada seq) call karta hai, taaki do calls na banein.
- * Dobara judne par seq naya hota hai, isliye purana connection pehchaan kar hataya jata hai.
+ * The member list from the interviewer is the truth: calls from anyone not in it are not answered.
+ * In every pair the one who came later (larger seq) calls, so there are never two calls.
+ * Rejoining gives a new seq, so an old connection is recognized and removed.
  */
 export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
   const links = new Map(); // peer id -> { call, seq, stream, timer }
-  const pending = new Map(); // peer id -> call jo member list se pehle aa gayi
+  const pending = new Map(); // peer id -> call that arrived before the member list
   const tries = new Map(); // peer id + seq -> answered calls that still did not connect
   let members = [];
   let self = null;
@@ -25,7 +26,7 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
   function drop(id) {
     const link = links.get(id);
     if (!link) return;
-    links.delete(id); // pehle hatao, taaki "close" event retry na kare
+    links.delete(id); // removed first, so the "close" event does not retry
     clearTimeout(link.timer);
     link.call?.close();
     publish();
@@ -37,7 +38,7 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
     links.set(member.id, link);
     const isCurrent = () => links.get(member.id) === link;
 
-    // Sirf call karne wala retry karta hai; doosri taraf nayi call ka wait karti hai.
+    // Only the caller retries; the other side waits for a new call.
     function retryIn(ms) {
       clearTimeout(link.timer);
       if (self.seq < member.seq) return;
@@ -55,7 +56,7 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
 
     const key = `${member.id}/${member.seq}`;
     const isHopeless = () => tries.get(key) >= 3; // try less often
-    if (!call) return retryIn(RETRY_MS); // signaling abhi band hai
+    if (!call) return retryIn(RETRY_MS); // signaling is down right now
     if (self.seq > member.seq) {
       link.timer = setTimeout(() => {
         if (!isCurrent()) return;
@@ -105,7 +106,7 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
   }
 
   return {
-    /** Nayi member list ke hisaab se connections jodo aur hatao. */
+    /** Add and remove connections to match the new member list. */
     sync(nextMembers, selfId) {
       const nextSelf = nextMembers.find((m) => m.id === selfId) || null;
       const selfChanged = nextSelf?.seq !== self?.seq;
@@ -127,7 +128,7 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
       links.forEach(tune);
     },
 
-    /** List mein ho to answer karo, warna thodi der list ka wait karo aur phir reject. */
+    /** In the list: answer. Otherwise wait a moment for the list, then reject. */
     receive(call) {
       const member = self && findMember(call.peer, call.metadata?.seq);
       if (member) return accept(member, call);
@@ -139,6 +140,9 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
         call.close();
       }, 10000);
     },
+
+    /** For the debug panel: { peerId: { path, frames, audioBytes } }. */
+    links: async () => Object.fromEntries(await Promise.all([...links].map(async ([id, link]) => [id, await describeLink(link.call, link.isConnected ? "direct" : "")]))),
 
     /** Video frames shown so far, per person: { peerId: count }. */
     async decodedFrames() {

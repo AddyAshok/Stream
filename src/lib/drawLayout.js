@@ -1,4 +1,5 @@
 import { drawCover, drawPersonTile, drawScreenTile } from "./canvasTiles.js";
+import { sharersFirst } from "./buildTiles.js";
 import { FORMATS, recordLayout } from "./recordLayout.js";
 
 const helpers = new WeakMap(); // ctx -> its helper canvases
@@ -28,20 +29,21 @@ function resize({ x, y, width, height }, percent) {
  * Everything is laid out at full recording size and scaled to the canvas, so a small preview
  * is a true miniature of the recording.
  *
- * participants: person tiles from buildTiles.js
- * options: { screen, largeId, background, transparency, phoneFit, badges, frameSize, videoFor }
+ * everyone: person tiles from buildTiles.js
+ * options: { screens, largeId, background, transparency, phoneFit, badges, frameSize, videoFor }
  */
-export function drawLayout(ctx, format, participants, options) {
-  const { screen, largeId, background, transparency, phoneFit, badges, frameSize, videoFor } = options;
+export function drawLayout(ctx, format, everyone, options) {
+  const { screens, largeId, background, transparency, phoneFit, badges, frameSize, videoFor } = options;
+  const participants = screens.length ? sharersFirst(everyone) : everyone; // as in the room
   const [width, height] = FORMATS[format];
   const scale = ctx.canvas.width / width;
   const { blur, layer } = helpersFor(ctx);
   const largeIndex = participants.findIndex((p) => p.id === largeId);
-  const boxes = recordLayout(format, participants.length, Boolean(screen), largeIndex);
+  const boxes = recordLayout(format, participants.length, screens.length, largeIndex);
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   drawBackground(ctx, background, width, height);
-  if (screen) drawScreenTile(ctx, screen, videoFor(screen), boxes.screen);
+  screens.forEach((screen, i) => drawScreenTile(ctx, screen, videoFor(screen), boxes.screens[i]));
 
   const drawPeople = (target) =>
     participants.forEach((person, i) => {

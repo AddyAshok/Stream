@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-/** Meeting shuru hone se ab tak ke seconds; meeting rukne par aakhri value dikhti rehti hai. */
+/** Seconds since the meeting started; keeps the last value when it stops. */
 export function useCallTimer(startedAt, running) {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {

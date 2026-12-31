@@ -1,5 +1,6 @@
 import { drawFrame } from "./canvasFrame.js";
 import { tileLook } from "./tileLook.js";
+import { STR } from "../strings.js";
 
 const COLORS = { tile: "#1b282e", waiting: "#4a4a4a", text: "#e8f0f2", muted: "#ff9a9f" };
 const font = (size) => `600 ${size}px system-ui, sans-serif`;
@@ -70,7 +71,7 @@ function drawPersonVideo(ctx, tile, video, box, options) {
 
 function drawBadge(ctx, tile, box, size) {
   const inset = size * 0.6;
-  const label = tile.micOn ? tile.name : `${tile.name} (mic off)`;
+  const label = tile.micOn ? tile.name : STR.canvasTiles.micOff(tile.name);
   ctx.font = font(size);
   const width = Math.min(ctx.measureText(label).width + size * 1.4, box.width - inset * 2);
   const x = box.x + inset;
@@ -120,7 +121,7 @@ export function drawScreenTile(ctx, tile, video, box) {
   ctx.font = font(27);
   ctx.fillStyle = COLORS.text;
   ctx.textAlign = "left";
-  ctx.fillText(`${tile.name} is sharing their screen`, box.x + 24, box.y + header / 2, box.width - 48);
+  ctx.fillText(STR.common.screenSharing(tile.name), box.x + 24, box.y + header / 2, box.width - 48);
   if (video.videoWidth) drawContain(ctx, video, { ...box, y: box.y + header, height: box.height - header });
   ctx.restore();
 }

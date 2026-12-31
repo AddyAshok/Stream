@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createId } from "../lib/utils.js";
 import { deleteMedia, listMedia, mediaFile, saveMedia } from "./engine/db.js";
 import { parseCube } from "./engine/grade.js";
+import { STR } from "../strings.js";
 
 const PROXY_FROM = 1200; // videos with a longer short side than this get a small preview copy
 
@@ -57,10 +58,10 @@ export function useMedia({ projectId, clients, onError }) {
   }, []);
 
   const makeProxy = useCallback((record) =>
-    track(`Making a preview copy of ${record.name}`, async (onProgress) => {
+    track(STR.useMedia.makingAPreviewCopyOf(record.name), async (onProgress) => {
       const { file } = await clients[1].call("convert", { blob: record.blob, name: `proxy-${record.id}.mp4`, proxy: true }, { onProgress });
       if (file) await put({ ...record, proxy: file });
-    }).catch((err) => onError(`No preview copy was made: ${err.message} You can still edit and export.`)), [clients, onError, put, track]);
+    }).catch((err) => onError(STR.useMedia.noPreviewCopyWasMade(err.message))), [clients, onError, put, track]);
 
   /** Reads a file and adds it. Returns the media record, or null after showing an error. */
   const add = useCallback(async (blob, { name = blob?.name, kind = kindOf({ name, type: blob.type }), ...extra } = {}) => {
@@ -68,8 +69,8 @@ export function useMedia({ projectId, clients, onError }) {
       const record = { id: createId(12), owner: projectId, name, kind, blob, addedAt: Date.now(), ...extra };
       if (kind === "lut") return await put({ ...record, blob: null, lut: parseCube(await blob.text()) });
       if (kind === "image" || kind === "mask") return await put(record);
-      if (kind !== "video" && kind !== "audio") throw new Error("Use a video, sound, image or .cube file.");
-      const ready = await track(`Reading ${name}`, async (onProgress) => {
+      if (kind !== "video" && kind !== "audio") throw new Error(STR.useMedia.useAVideoSoundImage);
+      const ready = await track(STR.useMedia.reading(name), async (onProgress) => {
         if (extra.isRecording) {
           // Browser recordings have no index, so jumping around in them is slow or impossible.
           const { file, blob: rebuilt } = await clients[1].call("convert", { blob, name: `media-${record.id}.mp4` }, { onProgress: (p) => onProgress(p / 2) });

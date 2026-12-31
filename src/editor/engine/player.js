@@ -2,6 +2,7 @@ import { drawProject, visibleAt } from "./compose.js";
 import { createGrader } from "./grade.js";
 import { projectLength } from "./model.js";
 import { clamp, speedAt } from "./time.js";
+import { STR } from "../../strings.js";
 
 const RATE = 48000;
 const CHUNK = 0.5; // seconds of sound mixed at a time
@@ -232,7 +233,7 @@ export function createPlayer({ client, onTime, onPlaying, onError }) {
           images.set(m.id, { image, width: image.width, height: image.height });
           draw();
         } catch {
-          onError(`"${m.name}" could not be opened as an image.`);
+          onError(STR.player.couldNotBeOpenedAs(m.name));
         }
       }
     },

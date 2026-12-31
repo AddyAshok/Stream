@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { valueAt } from "../engine/time.js";
+import { STR } from "../../strings.js";
 
 /** Slider with a number box. keyframe: { on, isAnimated, toggle } adds the diamond button. */
 export function Slider({ label, value, min, max, step = 1, unit = "", onChange, keyframe }) {
@@ -10,14 +11,14 @@ export function Slider({ label, value, min, max, step = 1, unit = "", onChange, 
       <label htmlFor={id}>{label}{unit && ` (${unit})`}</label>
       <div className="field-row">
         <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
-        <input type="number" aria-label={`${label}, number`} min={min} max={max} step={step} value={shown} onChange={(e) => e.target.value !== "" && onChange(Math.min(max, Math.max(min, Number(e.target.value))))} />
+        <input type="number" aria-label={STR.fields.number(label)} min={min} max={max} step={step} value={shown} onChange={(e) => e.target.value !== "" && onChange(Math.min(max, Math.max(min, Number(e.target.value))))} />
         {keyframe && (
           <button
             type="button"
             className={`key-button ${keyframe.on ? "on" : ""} ${keyframe.isAnimated ? "animated" : ""}`}
             aria-pressed={keyframe.on}
-            aria-label={`${keyframe.on ? "Remove" : "Add"} ${label} keyframe at the playhead`}
-            title={`${keyframe.on ? "Remove" : "Add"} keyframe`}
+            aria-label={STR.fields.keyframeAtThePlayhead(keyframe.on ? STR.common.remove : STR.common.add, label)}
+            title={STR.fields.keyframe(keyframe.on ? STR.common.remove : STR.common.add)}
             onClick={keyframe.toggle}
           >
             ◆

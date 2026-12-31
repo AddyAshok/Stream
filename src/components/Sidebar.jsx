@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import ChatPanel from "./ChatPanel.jsx";
 import NotesPanel from "./NotesPanel.jsx";
+import { STR } from "../strings.js";
 
-/** Chat, People aur Notes tabs. Panels mounted rehte hain taaki adhura message na khoye. */
+/** Chat, People and Notes tabs. Panels stay mounted, so a half-typed message is not lost. */
 export default function Sidebar({ isHost, roomId, messages, canSend, onSend, count, people }) {
   const [tab, setTab] = useState("chat");
   const [seen, setSeen] = useState(0);
@@ -13,10 +14,10 @@ export default function Sidebar({ isHost, roomId, messages, canSend, onSend, cou
   }, [tab, messages.length]);
 
   const tabs = [
-    { id: "chat", label: unread ? `Chat (${unread} new)` : "Chat", panel: <ChatPanel messages={messages} canSend={canSend} onSend={onSend} /> },
-    { id: "people", label: count ? `People (${count})` : "People", panel: people },
-    // Notes sirf interviewer ko milte hain.
-    ...(isHost ? [{ id: "notes", label: "Notes", panel: <NotesPanel roomId={roomId} /> }] : []),
+    { id: "chat", label: unread ? STR.sidebar.chatNew(unread) : STR.sidebar.chat, panel: <ChatPanel messages={messages} canSend={canSend} onSend={onSend} /> },
+    { id: "people", label: count ? STR.sidebar.people(count) : STR.sidebar.people2, panel: people },
+    // Only the interviewer gets notes.
+    ...(isHost ? [{ id: "notes", label: STR.sidebar.notes, panel: <NotesPanel roomId={roomId} /> }] : []),
   ];
 
   // On phones the panel is below the videos, so bring it into view. On laptops nothing moves.
@@ -25,7 +26,7 @@ export default function Sidebar({ isHost, roomId, messages, canSend, onSend, cou
     e.currentTarget.closest(".sidebar").scrollIntoView({ block: "end", behavior: "smooth" });
   }
 
-  // Tabs ke beech arrow keys se jao.
+  // Arrow keys move between the tabs.
   function handleKeyDown(e) {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!step) return;
@@ -37,7 +38,7 @@ export default function Sidebar({ isHost, roomId, messages, canSend, onSend, cou
 
   return (
     <aside className="sidebar">
-      <div className="tabs" role="tablist" aria-label="Sidebar" onKeyDown={handleKeyDown}>
+      <div className="tabs" role="tablist" aria-label={STR.sidebar.sidebar} onKeyDown={handleKeyDown}>
         {tabs.map(({ id, label }) => (
           <button
             key={id}

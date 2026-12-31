@@ -1,9 +1,9 @@
 import { CALL_VIDEO_BITRATES, HALF_SIZE_FROM, VIDEO_CODECS } from "../config.js";
 
 /**
- * SDP ki m=video line mein VP9/VP8 ko sabse aage laata hai. Baaki codecs fallback
- * ke liye bane rehte hain. PeerJS offer/answer khud banata hai, isliye
- * setCodecPreferences ki jagah uska sdpTransform option use hota hai.
+ * Puts VP9/VP8 first in the m=video line of the SDP. The other codecs stay as a
+ * fallback. PeerJS makes the offer and answer itself, so its sdpTransform option
+ * is used instead of setCodecPreferences.
  */
 export function preferVideoCodecs(sdp) {
   const payloads = VIDEO_CODECS.flatMap((codec) =>

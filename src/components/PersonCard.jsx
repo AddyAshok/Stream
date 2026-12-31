@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { STR } from "../strings.js";
 
 const SLOW_MS = 15000;
 
@@ -20,8 +21,8 @@ export default function PersonCard({ name, isCameraOff, isConnecting }) {
   return (
     <div className="tile-placeholder person-card">
       <span className="avatar" aria-hidden="true">{initials(name)}</span>
-      {isCameraOff && <span className="sr-only">Camera is off</span>}
-      {isConnecting && <span role="status">{isSlow ? "Weak connection, still trying..." : "Connecting..."}</span>}
+      {isCameraOff && <span className="sr-only">{STR.common.cameraIsOff}</span>}
+      {isConnecting && <span role="status">{isSlow ? STR.personCard.weakConnectionStillTrying : STR.common.connecting}</span>}
     </div>
   );
 }

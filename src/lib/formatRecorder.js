@@ -1,6 +1,7 @@
 import { RECORDING } from "../config.js";
 import { keepRecording } from "../editor/recordings.js";
 import { downloadBlob, fileStamp } from "./utils.js";
+import { STR } from "../strings.js";
 
 // H.264 + AAC first: YouTube, Instagram and phones all play it.
 const MIME_TYPES = [
@@ -32,7 +33,7 @@ export function createFormatRecorder({ format, source, audioTrack, onStop, onErr
     throw err;
   }
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  recorder.onerror = () => onError(`The ${format} recording hit an error. Saving what was recorded so far.`);
+  recorder.onerror = () => onError(STR.formatRecorder.theRecordingHitAnError(format));
   recorder.onstop = () => {
     source.stop();
     const type = mimeType.split(";")[0];

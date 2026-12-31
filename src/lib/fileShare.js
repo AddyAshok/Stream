@@ -1,3 +1,5 @@
+import { STR } from "../strings.js";
+
 /**
  * Shares photos or a video as the "screen", for phones whose browser cannot capture the screen.
  * Everything is drawn on one canvas, and the canvas is sent like any shared screen.
@@ -7,9 +9,9 @@ const VIDEO_FPS = 24;
 
 function opened(element, event, url, name) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`"${name}" took too long to open.`)), 20000);
+    const timer = setTimeout(() => reject(new Error(STR.fileShare.tookTooLongToOpen(name))), 20000);
     element.addEventListener(event, () => { clearTimeout(timer); resolve(element); }, { once: true });
-    element.addEventListener("error", () => { clearTimeout(timer); reject(new Error(`"${name}" could not be opened on this phone.`)); }, { once: true });
+    element.addEventListener("error", () => { clearTimeout(timer); reject(new Error(STR.fileShare.couldNotBeOpenedOn(name))); }, { once: true });
     element.src = url;
   });
 }
@@ -40,7 +42,7 @@ export async function createFileShare(files, { onPlaying }) {
       video = document.createElement("video");
       Object.assign(video, { playsInline: true, preload: "auto" });
       await opened(video, "loadeddata", urlOf(files[0]), files[0].name);
-      if (!video.videoWidth) throw new Error(`"${files[0].name}" has no picture this phone can show.`);
+      if (!video.videoWidth) throw new Error(STR.fileShare.hasNoPictureThisPhone(files[0].name));
       ["play", "pause", "ended"].forEach((event) => video.addEventListener(event, () => onPlaying(!video.paused)));
     } else {
       pictures = await Promise.all(files.map((file) => opened(new Image(), "load", urlOf(file), file.name)));

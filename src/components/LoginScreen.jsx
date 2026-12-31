@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { HOST_PASSWORD } from "../config.js";
+import { STR } from "../strings.js";
 
-/** Host ka password gate. Sirf basic rok hai, asli security nahi (config.js dekho). */
+/** Password gate for the host. A basic barrier only, not real security (see config.js). */
 export default function LoginScreen({ onLogin }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -9,16 +10,16 @@ export default function LoginScreen({ onLogin }) {
   function handleSubmit(e) {
     e.preventDefault();
     if (password === HOST_PASSWORD) return onLogin();
-    setError("Wrong password. Please try again.");
+    setError(STR.loginScreen.wrongPasswordPleaseTryAgain);
     setPassword("");
   }
 
   return (
     <main className="setup">
       <form className="setup-card" onSubmit={handleSubmit}>
-        <p className="app-title">Video Interview</p>
-        <h1>Host login</h1>
-        <label htmlFor="password">Password</label>
+        <p className="app-title">{STR.common.videoInterview}</p>
+        <h1>{STR.loginScreen.hostLogin}</h1>
+        <label htmlFor="password">{STR.loginScreen.password}</label>
         <input
           id="password"
           type="password"
@@ -31,8 +32,8 @@ export default function LoginScreen({ onLogin }) {
           required
         />
         <p id="login-error" className="error-text" role="alert">{error}</p>
-        <button className="btn primary" type="submit">Log in</button>
-        <p className="hint">Are you a candidate? Open the link your interviewer sent you. No password needed.</p>
+        <button className="btn primary" type="submit">{STR.loginScreen.logIn}</button>
+        <p className="hint">{STR.loginScreen.areYouACandidateOpen}</p>
       </form>
     </main>
   );

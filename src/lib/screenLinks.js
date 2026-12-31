@@ -4,21 +4,22 @@ import { preferVideoCodecs, tuneVideo } from "./videoQuality.js";
 export const isScreenCall = (call) => call.metadata?.kind === "screen";
 
 /**
- * Screen share travels on its own one-way calls, separate from the camera calls in mesh.js.
- * So the presenter's camera stays visible and screen audio can be sent too.
- * Viewers only accept the presenter named by the interviewer's session.
+ * Every screen share travels on its own one-way calls (kind: "screen"), separate from the camera
+ * calls in mesh.js. So the presenter's camera stays visible, screen audio can be sent too, and
+ * several people can share at once. A share is recognized by this kind, never by a name.
+ * Viewers only accept people whose member entry (from the interviewer's session) says they share.
+ * onScreens gets { presenter id: stream }.
  */
-export function createScreenLinks({ getPeer, onScreen }) {
+export function createScreenLinks({ getPeer, onScreens }) {
   const outgoing = new Map(); // viewer id -> { call, seq, timer }
-  let incoming = null; // call from the presenter
-  let pending = null; // screen call that arrived before the interviewer's update
+  const incoming = new Map(); // presenter id -> { call, stream }
+  const pending = new Map(); // presenter id -> screen call that arrived before the interviewer's update
   let local = null; // my own screen stream
   let members = [];
   let self = null;
-  let presenterId = "";
 
   const isMember = (id, seq) => members.some((m) => m.id === id && m.seq === seq);
-  const isPresenter = (call) => call.peer === presenterId && isMember(call.peer, call.metadata?.seq);
+  const isPresenter = (call) => members.some((m) => m.id === call.peer && m.seq === call.metadata?.seq && m.screen);
 
   // ---- Presenter side ----
 
@@ -58,49 +59,58 @@ export function createScreenLinks({ getPeer, onScreen }) {
 
   // ---- Viewer side ----
 
-  function stopWatching() {
-    const old = incoming;
-    incoming = null;
-    old?.close();
-    if (old) onScreen(null);
+  const publish = () =>
+    onScreens(Object.fromEntries([...incoming].filter(([, link]) => link.stream).map(([id, link]) => [id, link.stream])));
+
+  function stopWatching(id) {
+    const link = incoming.get(id);
+    if (!link) return;
+    incoming.delete(id); // first, so the "close" event is ignored
+    link.call.close();
+    publish();
   }
 
   function watch(call) {
-    stopWatching();
-    incoming = call;
+    const id = call.peer;
+    stopWatching(id);
+    const link = { call, stream: null };
+    incoming.set(id, link);
     // Shown only once connected, so the interviewer's app can help when the direct way is blocked.
     let stream = null;
-    const show = () => call === incoming && stream && call.peerConnection?.connectionState === "connected" && onScreen(stream);
+    const show = () => {
+      if (incoming.get(id) !== link || !stream || call.peerConnection?.connectionState !== "connected") return;
+      link.stream = stream;
+      publish();
+    };
     call.on("stream", (next) => {
       stream = next;
       show();
     });
-    call.on("close", () => call === incoming && stopWatching());
+    call.on("close", () => incoming.get(id) === link && stopWatching(id));
     call.answer();
     call.peerConnection?.addEventListener("connectionstatechange", show);
   }
 
   function update() {
-    const presenting = local && self && presenterId === self.id;
+    const presenting = Boolean(local && self?.screen);
     for (const [id, link] of [...outgoing]) {
       if (!presenting || !isMember(id, link.seq)) drop(id);
     }
     if (presenting) members.forEach((m) => m.id !== self.id && !outgoing.has(m.id) && dial(m));
-    if (incoming && !isPresenter(incoming)) stopWatching();
-    if (pending && isPresenter(pending)) {
-      const call = pending;
-      pending = null;
+    for (const [id, { call }] of [...incoming]) if (!isPresenter(call)) stopWatching(id);
+    for (const [id, call] of [...pending]) {
+      if (!isPresenter(call)) continue;
+      pending.delete(id);
       watch(call);
     }
   }
 
   return {
-    sync(nextMembers, selfId, nextPresenterId) {
+    sync(nextMembers, selfId) {
       const nextSelf = nextMembers.find((m) => m.id === selfId) || null;
       if (nextSelf?.seq !== self?.seq) [...outgoing.keys()].forEach(drop);
       members = nextSelf ? nextMembers : [];
       self = nextSelf;
-      presenterId = nextPresenterId || "";
       update();
     },
     setLocal(stream) {
@@ -110,11 +120,12 @@ export function createScreenLinks({ getPeer, onScreen }) {
     },
     receive(call) {
       if (isPresenter(call)) return watch(call);
-      pending?.close();
-      pending = call;
+      const id = call.peer;
+      pending.get(id)?.close();
+      pending.set(id, call);
       setTimeout(() => {
-        if (pending !== call) return;
-        pending = null;
+        if (pending.get(id) !== call) return;
+        pending.delete(id);
         call.close();
       }, 10000);
     },
@@ -123,8 +134,8 @@ export function createScreenLinks({ getPeer, onScreen }) {
       self = null;
       local = null;
       update();
-      pending?.close();
-      pending = null;
+      pending.forEach((call) => call.close());
+      pending.clear();
     },
   };
 }

@@ -1,14 +1,19 @@
 import { useEffect, useRef } from "react";
 import { useFullView } from "../hooks/useFullView.js";
+import { themeStyle } from "../lib/tileThemes.js";
+import { ShareIcon } from "./Icons.jsx";
 import { usePlaying } from "../hooks/usePlaying.js";
+import { STR } from "../strings.js";
 
 /** The shared screen, never cropped, with a label and a full screen button above it. */
-export default function ScreenTile({ tile, style, isMain, audio }) {
+export default function ScreenTile({ tile, style, isMain, audio, isCaptured }) {
   const tileRef = useRef(null);
   const videoRef = useRef(null);
   const volume = audio.tileVolume(tile.id); // 0 while lib/callAudio.js plays the sound
   const { isFull, isCovering, toggle } = useFullView(tileRef);
-  const label = `${tile.name} is sharing their screen`;
+  const label = STR.common.screenSharing(tile.name);
+  // My whole screen contains this page, which would repeat inside itself without end.
+  const isEndless = tile.isLocal && !isCaptured && tile.stream?.getVideoTracks()[0]?.getSettings().displaySurface === "monitor";
 
   const isMuted = tile.isLocal || tile.hostMuted || !volume;
   usePlaying(videoRef, { stream: tile.stream, isMuted });
@@ -18,14 +23,15 @@ export default function ScreenTile({ tile, style, isMain, audio }) {
   }, [volume]);
 
   return (
-    <section ref={tileRef} className={`tile screen ${isMain ? "main" : ""} ${isCovering ? "covering" : ""}`} style={style} aria-label={label}>
+    <section ref={tileRef} className={`tile screen ${isMain ? "main" : ""} ${isCovering ? "covering" : ""}`} style={{ ...style, ...themeStyle(tile.color) }} aria-label={label}>
       <header className="screen-header">
-        <span className="screen-label" role="status">{label}</span>
-        <button className="btn small" type="button" onClick={toggle}>{isFull ? "Exit full screen" : "Full screen"}</button>
+        <span className="screen-label" role="status"><ShareIcon />{label}</span>
+        <button className="btn small" type="button" onClick={toggle}>{isFull ? STR.common.exitFullScreen : STR.common.fullScreen}</button>
       </header>
       <div className="screen-body">
         <video ref={videoRef} autoPlay playsInline muted={isMuted} />
-        {!tile.stream && <p className="tile-placeholder">Loading the shared screen...</p>}
+        {!tile.stream && <p className="tile-placeholder">{STR.screenTile.loadingTheSharedScreen}</p>}
+        {isEndless && <p className="tile-placeholder">{STR.screenTile.everyoneCanSeeYourWhole}</p>}
       </div>
     </section>
   );

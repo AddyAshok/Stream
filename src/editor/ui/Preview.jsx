@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatOf, isVisualTrack, projectLength, setValue } from "../engine/model.js";
 import { SAFE_ZONES } from "../engine/presets.js";
 import { clamp, formatTime, itemEnd, valueAt } from "../engine/time.js";
+import { STR } from "../../strings.js";
 
 const PREVIEW_SHORT_SIDE = 540; // the export always uses full quality
 
@@ -12,23 +13,23 @@ function Guides({ format, project, time, isOn }) {
   if (zone) {
     return (
       <div className="guides" aria-hidden="true">
-        <span style={{ inset: `0 0 auto 0`, height: `${zone.top * 100}%` }}>Covered by the app</span>
-        <span style={{ inset: `auto 0 0 0`, height: `${zone.bottom * 100}%` }}>Covered by the app</span>
+        <span style={{ inset: `0 0 auto 0`, height: `${zone.top * 100}%` }}>{STR.preview.coveredByTheApp}</span>
+        <span style={{ inset: `auto 0 0 0`, height: `${zone.bottom * 100}%` }}>{STR.preview.coveredByTheApp}</span>
         <span style={{ top: `${zone.top * 100}%`, bottom: `${zone.bottom * 100}%`, right: 0, width: `${zone.right * 100}%` }} />
       </div>
     );
   }
   const isEnd = format.id === "youtube" && time >= projectLength(project) - 20;
-  return <div className="guides" aria-hidden="true">{isEnd ? <i style={{ inset: "8% 6% 14%" }}>End screen zone (last 20 s)</i> : <i style={{ inset: "5%" }} />}</div>;
+  return <div className="guides" aria-hidden="true">{isEnd ? <i style={{ inset: "8% 6% 14%" }}>{STR.preview.endScreenZoneLast20}</i> : <i style={{ inset: "5%" }} />}</div>;
 }
 
 /** Rough drawing of the phone app around the video. */
 const PhoneOverlay = ({ format }) => (
   <div className={`phone-ui ${format.id}`} aria-hidden="true">
     {format.id === "stories" && <b className="story-bar" />}
-    <span className="phone-user"><i /> your_account</span>
+    <span className="phone-user"><i /> {STR.preview.yourAccount}</span>
     {format.id !== "stories" && <span className="phone-actions">♡<br />💬<br />➤</span>}
-    <span className="phone-caption">{format.id === "stories" ? "Send message" : "Your caption shows here..."}</span>
+    <span className="phone-caption">{format.id === "stories" ? STR.preview.sendMessage : STR.preview.yourCaptionShowsHere}</span>
   </div>
 );
 
@@ -87,22 +88,22 @@ export default function Preview({ player, project, time, isPlaying, selected, on
   }
 
   return (
-    <section className="preview-pane" aria-label="Preview">
+    <section className="preview-pane" aria-label={STR.common.preview}>
       <div className="preview-area" ref={areaRef}>
         <div className={`preview-frame ${showPhone ? "phone" : ""}`} style={{ width: height * ratio, height }}>
-          <canvas ref={canvasRef} width={Math.round(format.width * small)} height={Math.round(format.height * small)} aria-label={`Video preview at ${formatTime(time)}${selected ? `, ${selected.type} selected` : ""}`} role="img" onPointerDown={handlePointerDown} />
+          <canvas ref={canvasRef} width={Math.round(format.width * small)} height={Math.round(format.height * small)} aria-label={STR.preview.videoPreviewAt(formatTime(time), selected ? STR.preview.selected(selected.type) : "")} role="img" onPointerDown={handlePointerDown} />
           <Guides format={format} project={project} time={time} isOn={guides && !showPhone} />
           {showPhone && <PhoneOverlay format={format} />}
         </div>
       </div>
-      <div className="transport" role="group" aria-label="Playback">
-        <button className="btn small" type="button" aria-label="Go to the start" onClick={() => player.seek(0)}>⏮</button>
-        <button className="btn small" type="button" aria-label="One frame back" onClick={() => player.seek(time - 1 / fps)}>◀|</button>
-        <button className="btn small primary" type="button" aria-label={isPlaying ? "Pause" : "Play"} onClick={player.toggle}>{isPlaying ? "❚❚" : "▶"}</button>
-        <button className="btn small" type="button" aria-label="One frame forward" onClick={() => player.seek(time + 1 / fps)}>|▶</button>
+      <div className="transport" role="group" aria-label={STR.preview.playback}>
+        <button className="btn small" type="button" aria-label={STR.preview.goToTheStart} onClick={() => player.seek(0)}>⏮</button>
+        <button className="btn small" type="button" aria-label={STR.preview.oneFrameBack} onClick={() => player.seek(time - 1 / fps)}>◀|</button>
+        <button className="btn small primary" type="button" aria-label={isPlaying ? STR.common.pause : STR.common.play} onClick={player.toggle}>{isPlaying ? "❚❚" : "▶"}</button>
+        <button className="btn small" type="button" aria-label={STR.preview.oneFrameForward} onClick={() => player.seek(time + 1 / fps)}>|▶</button>
         <span className="timer">{formatTime(time, fps)} / {formatTime(projectLength(project), fps)}</span>
-        <label className="check"><input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} />Safe area</label>
-        {project.mode === "instagram" && isUpright && <label className="check"><input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)} />Phone view</label>}
+        <label className="check"><input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} />{STR.preview.safeArea}</label>
+        {project.mode === "instagram" && isUpright && <label className="check"><input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)} />{STR.preview.phoneView}</label>}
       </div>
     </section>
   );

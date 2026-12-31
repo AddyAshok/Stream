@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { PREVIEW_FPS } from "../config.js";
+import { STR } from "../strings.js";
 
 /** Small live copy of one recording format, redrawn at 15 fps while it is on the page. */
 export default function PreviewCanvas({ title, format, width, height, draw, placeholders }) {
@@ -25,7 +26,7 @@ export default function PreviewCanvas({ title, format, width, height, draw, plac
   return (
     <figure className="preview">
       <figcaption>{title}</figcaption>
-      <canvas ref={canvasRef} width={width} height={height} role="img" aria-label={`Live preview, ${title}`} />
+      <canvas ref={canvasRef} width={width} height={height} role="img" aria-label={STR.previewCanvas.livePreview(title)} />
     </figure>
   );
 }

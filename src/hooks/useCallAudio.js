@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CAN_CHOOSE_OUTPUT, createCallAudio } from "../lib/callAudio.js";
+import { STR } from "../strings.js";
 
 const STORAGE_KEY = "call-audio";
 const NORMAL = { volume: 1, isMuted: false };
@@ -76,7 +77,7 @@ export function useCallAudio({ tiles, isActive, onError }) {
       const all = await media.enumerateDevices().catch(() => []);
       // "default" and "communications" repeat a real device; "System default" stands for them.
       const found = all.filter((d) => d.kind === "audiooutput" && d.deviceId && !["default", "communications"].includes(d.deviceId));
-      if (!isGone) setDevices(found.map((d, i) => ({ id: d.deviceId, name: d.label || `Speaker ${i + 1}` })));
+      if (!isGone) setDevices(found.map((d, i) => ({ id: d.deviceId, name: d.label || STR.useCallAudio.speaker(i + 1) })));
     };
     list();
     media.addEventListener("devicechange", list);
@@ -92,7 +93,7 @@ export function useCallAudio({ tiles, isActive, onError }) {
     used?.setOutput(outputId).catch((err) => {
       if (used !== engine.current) return; // the call ended meanwhile
       setSaved((old) => ({ ...old, outputId: "" }));
-      onError(`The sound could not be moved to that device: ${err.message}`);
+      onError(STR.useCallAudio.theSoundCouldNotBe(err.message));
     });
   }, [hasRemote, outputId]);
 
@@ -110,11 +111,11 @@ export function useCallAudio({ tiles, isActive, onError }) {
   const isOff = (id) => of(id).isMuted || of(id).volume === 0;
   const toggleAll = useCallback(() => {
     setIsAllMuted(!isAllMuted);
-    setMessage(isAllMuted ? "Incoming audio is on" : "All incoming audio is muted for you");
+    setMessage(isAllMuted ? STR.useCallAudio.incomingAudioIsOn : STR.useCallAudio.allIncomingAudioIsMuted);
   }, [isAllMuted]);
   const toggleSilent = useCallback(() => {
     setIsSilent(!isSilent);
-    setMessage(isSilent ? "Silent mode is off" : "Silent mode is on");
+    setMessage(isSilent ? STR.useCallAudio.silentModeIsOff : STR.useCallAudio.silentModeIsOn);
   }, [isSilent]);
 
   useEffect(() => {
@@ -132,12 +133,22 @@ export function useCallAudio({ tiles, isActive, onError }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [hasRemote, toggleAll, toggleSilent]);
 
+  // The browser holds the sound back until the person touches the page.
+  const isBlocked = hasRemote && !isRunning && !isSilent;
+  const [needsTap, setNeedsTap] = useState(false);
+  useEffect(() => {
+    setNeedsTap(false);
+    if (!isBlocked) return;
+    const id = setTimeout(() => setNeedsTap(true), 1500);
+    return () => clearTimeout(id);
+  }, [isBlocked]);
+
   const isPlayedByTiles = !isRunning && !isSilent;
   return {
-    hasRemote, isAllMuted, isSilent, message, devices, outputId,
+    hasRemote, needsTap, isAllMuted, isSilent, message, devices, outputId,
     canChooseOutput: CAN_CHOOSE_OUTPUT && devices.length > 0,
     volume: saved.volume,
-    people: remote.map((t) => ({ id: t.id, name: t.isScreen ? `${t.name}'s shared screen` : t.name, volume: of(t.id).volume, isOff: isOff(t.id) })),
+    people: remote.map((t) => ({ id: t.id, name: t.isScreen ? STR.useCallAudio.sSharedScreen(t.name) : t.name, volume: of(t.id).volume, isOff: isOff(t.id) })),
     isOff,
     /** What a tile's own <video> plays: normally nothing, see lib/callAudio.js. */
     tileVolume: (id) => (isPlayedByTiles && !isAllMuted && !of(id).isMuted ? of(id).volume * saved.volume : 0),
@@ -152,7 +163,7 @@ export function useCallAudio({ tiles, isActive, onError }) {
       const wasOff = isOff(id);
       // Unmuting brings the earlier volume back; after sliding to 0 there is none, so use full volume.
       change(id, wasOff ? { isMuted: false, volume: of(id).volume || 1 } : { isMuted: true });
-      setMessage(wasOff ? `${name} is on for you` : `${name} is muted for you`);
+      setMessage(wasOff ? STR.useCallAudio.isOnForYou(name) : STR.useCallAudio.isMutedForYou(name));
     },
   };
 }

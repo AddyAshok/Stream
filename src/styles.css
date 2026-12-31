@@ -28,7 +28,7 @@ body {
 h1, h2, p { margin: 0; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ---- Buttons aur inputs ---- */
+/* ---- Buttons and inputs ---- */
 .btn {
   min-height: 42px;
   padding: 8px 16px;
@@ -56,7 +56,7 @@ input, textarea {
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 16px; /* 16px se kam par iOS zoom kar deta hai */
+  font-size: 16px; /* iOS zooms in when it is below 16px */
 }
 
 .hint { color: var(--muted); font-size: 14px; }
@@ -149,6 +149,7 @@ input, textarea {
   overflow: hidden;
 }
 .stage-note { padding: 8px 10px 0; color: var(--warn); text-align: center; }
+.sharing-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; font-weight: 600; }
 .tiles { position: relative; flex: 1; min-height: 0; justify-content: center; align-content: center; }
 .tile {
   position: relative;
@@ -173,9 +174,17 @@ input, textarea {
   height: 150cqmax;
   margin: -75cqmax 0 0 -75cqmax;
   background: conic-gradient(var(--ring));
-  animation: border-turn 6s linear infinite;
-  will-change: transform;
+  animation: border-turn 6s linear infinite paused; /* it turns only while the person talks */
 }
+.tile.speaking:not(.screen)::before { animation-play-state: running; }
+.tile:not(.screen) { transition: box-shadow 0.25s; }
+/* Mic or camera on: a glow in the person's color. Talking: a stronger one, and the line turns. */
+.tile.live:not(.screen) { box-shadow: 0 0 0 2px var(--solid), 0 0 8px var(--solid); }
+.tile.speaking:not(.screen) { box-shadow: 0 0 0 3px var(--solid), 0 0 20px 6px var(--solid); }
+/* Sharing: a white line around the presenter's tile and the shared screen. */
+.tile.sharing, .tile.screen { outline: 3px solid #fff; outline-offset: 1px; }
+.tile.screen { box-shadow: 0 0 18px 6px var(--solid); }
+.tile:is(:fullscreen, .covering) { outline: 0; }
 .tile { --border: 2px; } /* the turning line, inside the 5px border */
 @keyframes border-turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .tile:not(.screen)::before { animation: none; } }
@@ -199,13 +208,26 @@ input, textarea {
 .tile-background.mirrored { transform: scale(-1.1, 1.1); }
 .tile-actions { position: absolute; top: calc(var(--border) + 6px); right: calc(var(--border) + 6px); z-index: 1; display: flex; gap: 6px; }
 .tile-actions .btn { display: flex; align-items: center; gap: 6px; white-space: nowrap; background: rgb(13 20 23 / 0.85); }
-.tile-badge {
+.tile-labels {
   position: absolute;
   left: calc(var(--border) + 6px);
   bottom: calc(var(--border) + 6px);
   z-index: 1;
   max-width: calc(100% - var(--border) * 2 - 12px);
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.tile-sharing { display: flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 6px; background: #fff; color: #0d1417; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.device-state { flex: none; display: flex; padding: 3px; border-radius: 50%; }
+.device-state.on { color: var(--solid); box-shadow: 0 0 0 2px var(--solid), 0 0 6px var(--solid); }
+.device-state.off { color: var(--danger-text); }
+.device .icon, .device-state .icon { width: 20px; height: 20px; }
+.tile-badge {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
   gap: 8px;
   padding: 3px 10px;
   border-radius: 6px;
@@ -224,22 +246,46 @@ input, textarea {
   .tile-actions { top: calc(var(--border) + 2px); right: calc(var(--border) + 2px); gap: 4px; }
   .tile-actions .btn { min-height: 30px; padding: 0 7px; }
   .tile-muted span { display: none; }
-  .tile-badge { left: calc(var(--border) + 2px); bottom: calc(var(--border) + 2px); max-width: calc(100% - var(--border) * 2 - 4px); padding: 1px 7px; font-size: 12px; }
+  .tile-labels { left: calc(var(--border) + 2px); bottom: calc(var(--border) + 2px); max-width: calc(100% - var(--border) * 2 - 4px); gap: 2px; }
+  .tile-badge { gap: 6px; padding: 3px 5px; font-size: 12px; }
+  .tile-sharing { padding: 0 6px; font-size: 11px; }
+  .device-state { padding: 1px; }
+  .device-state.on { box-shadow: 0 0 0 1.5px var(--solid); }
+}
+/* Very small tiles: the buttons would cover the face, so they appear on hover, tap or keyboard focus. */
+@container (max-width: 165px) {
+  .tile:not(:hover) > .tile-actions:not(:focus-within) { opacity: 0; }
 }
 @container (max-width: 130px) {
   .tile > * { --border: 1px; }
   .tile-actions { gap: 1px; }
   .tile-actions .btn { min-height: 26px; padding: 0 2px; }
   .tile-badge { font-size: 11px; line-height: 1.3; }
+  .device-state .icon { width: 16px; height: 16px; }
+  .tile-sharing { font-size: 10px; line-height: 1.3; }
+  .tile-sharing .icon { display: none; }
 }
 
 /* No picture: initials in the person's color, like other meeting apps. */
 .person-card { align-content: center; gap: 10px; font-size: 14px; }
 .avatar { display: grid; place-items: center; width: clamp(26px, min(20cqw, 36cqh), 104px); aspect-ratio: 1; margin-bottom: 6cqh; border: 3px solid var(--solid); border-radius: 50%; background: var(--raised); color: var(--text); font-size: clamp(12px, min(7.5cqw, 14cqh), 38px); font-weight: 700; }
 
+.status-on { display: flex; color: var(--accent); }
+/* A tap anywhere works; the button says so. */
+.enable-audio { position: fixed; z-index: 7; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); box-shadow: 0 4px 24px rgb(0 0 0 / 0.5); }
+
+/* ---- Debug panel (Shift+D or ?debug=1) ---- */
+.debug-panel { position: fixed; z-index: 8; top: 8px; left: 8px; max-width: calc(100vw - 16px); max-height: 60dvh; overflow: auto; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: rgb(13 20 23 / 0.95); font-size: 12px; }
+.debug-panel header { display: flex; align-items: center; gap: 10px; }
+.debug-panel header span { flex: 1; }
+.debug-panel th, .debug-panel td { padding: 3px 8px 3px 0; text-align: left; white-space: nowrap; }
+.debug-panel .problem { color: var(--danger-text); font-weight: 700; }
+.debug-panel pre { margin: 6px 0 0; color: var(--muted); font-size: 11px; white-space: pre-wrap; }
+
 /* ---- Shared screen ---- */
 .tile.screen { display: flex; flex-direction: column; }
 .screen-header { flex: none; height: 48px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+.screen-label .icon { margin-right: 7px; vertical-align: -3px; }
 .screen-label { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .screen-body { position: relative; flex: 1; min-height: 0; }
 .screen-body video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
@@ -404,7 +450,10 @@ input, textarea {
   background: var(--surface);
 }
 
-.controls .btn:not(.audio-button.off) .icon { display: none; } /* phones only, see below */
+/* Mic and camera: icons everywhere, with a ring in my own color while they are on. */
+.controls .device { display: grid; place-items: center; min-width: 48px; }
+.controls .device.on { border-color: var(--solid); color: var(--solid); box-shadow: 0 0 0 2px var(--solid), 0 0 10px var(--solid); }
+.controls .btn:not(.audio-button.off, .device) .icon { display: none; } /* phones only, see below */
 .fit-menu { position: relative; }
 .fit-menu select { border: 0; background: none; color: inherit; font: inherit; }
 .fit-menu option { background: var(--raised); }
@@ -414,7 +463,7 @@ input, textarea {
 .overlay.call-ended { position: fixed; z-index: 6; }
 .call-ended-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 
-/* ---- Focus mode: sirf videos, aur mouse/tap par floating toolbar ---- */
+/* ---- Hide UI: only the videos; a tap shows the floating toolbar ---- */
 .room.focus { height: 100dvh; }
 .room.focus .topbar, .room.focus .invite, .room.focus .sidebar { display: none; }
 .room.focus .room-body { grid-template-columns: minmax(0, 1fr); }
@@ -430,17 +479,20 @@ input, textarea {
   border-radius: 12px;
   transition: opacity 0.2s;
 }
-/* Clean picture for screen recorders: tile buttons fade out together with the toolbar. */
-.room.focus .tile-actions { transition: opacity 0.2s; }
-.room.focus:has(.controls.idle) .tile-actions:not(:focus-within) { opacity: 0; }
-/* Keyboard se button par ho to toolbar mat chhupao. */
+/* Hide UI: toolbar, names and tile buttons fade out until a tap or click. */
+.room.focus :is(.tile-actions, .tile-labels, .screen-header, .stage-note) { transition: opacity 0.2s; }
+.room.ui-hidden :is(.tile-actions, .tile-labels, .screen-header, .stage-note):not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
+/* The toolbar stays while the keyboard is on one of its buttons. */
 .room.focus .controls.idle:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
+.room.focus .stage-note { position: absolute; z-index: 2; top: 8px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 16px); padding: 6px 14px; border-radius: var(--radius); background: rgb(13 20 23 / 0.85); }
 .room:fullscreen { background: var(--bg); overflow: auto; }
 
 /* ---- 16:9 recording: only .stage is captured; the bars lie over it and stay out of the video ---- */
 .room.capturing { background: #000; }
 .stage.capture { position: fixed; z-index: 2; isolation: isolate; background: var(--bg); }
-.stage.capture .tile-actions, .stage.capture .tile-you, .stage.capture .screen-header .btn { display: none; }
+.stage.capture .tile-actions, .stage.capture .tile-you, .stage.capture .screen-header .btn, .stage.capture .tile-sharing, .stage.capture .device-state.on { display: none; }
+.stage.capture .tile { outline: 0; }
+.stage.capture .tile:not(.speaking) { box-shadow: none; }
 /* I see myself mirrored, but the video should show me the right way round. */
 .stage.capture .tile-video.mirrored { transform: none; }
 .stage.capture .tile-background.mirrored { transform: scale(1.1); }
@@ -502,7 +554,7 @@ input, textarea {
     font-size: 0; /* hides the full text but keeps it for screen readers */
   }
   .controls .btn::after { content: attr(data-short); content: attr(data-short) / ""; font-size: 11px; line-height: 1.2; white-space: nowrap; }
-  .controls .btn.btn.btn .icon.icon { display: block; width: 22px; height: 22px; }
+  .controls .btn.btn.btn:not(.device) .icon.icon { display: block; width: 22px; height: 22px; }
   .controls .rec { display: none; }
   .fit-menu select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
   .room.focus .controls { width: calc(100% - 24px); }
@@ -513,5 +565,5 @@ input, textarea {
   .room { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   .controls { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-block: 4px; }
   .controls .btn { min-height: 42px; gap: 1px; }
-  .controls .btn.btn.btn .icon.icon { width: 18px; height: 18px; }
+  .controls .btn.btn.btn:not(.device) .icon.icon { width: 18px; height: 18px; }
 }

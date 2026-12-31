@@ -1,5 +1,6 @@
 import { CAPTION_STYLES } from "./presets.js";
 import { createItem, projectLength, timeWords } from "./model.js";
+import { STR } from "../../strings.js";
 
 const RATE = 48000;
 const WINDOW = 28; // seconds; Whisper listens to at most 30 at a time
@@ -37,19 +38,19 @@ export async function recogniseSpeech({ client, project, model, language, onProg
         const found = await new Promise((resolve, reject) => {
           const abort = () => reject(new Error("cancelled"));
           signal.addEventListener("abort", abort, { once: true });
-          worker.onerror = (e) => reject(new Error(e.message || "The speech tool could not start."));
+          worker.onerror = (e) => reject(new Error(e.message || STR.captions.theSpeechToolCouldNot));
           worker.onmessage = ({ data }) => {
-            if ("loading" in data) return onProgress(data.loading, "Downloading the speech tool (first time only)");
+            if ("loading" in data) return onProgress(data.loading, STR.captions.downloadingTheSpeechToolFirst);
             signal.removeEventListener("abort", abort);
             return data.error ? reject(new Error(data.error)) : resolve(data.words);
           };
-          onProgress(base / length, "Listening to the speech");
+          onProgress(base / length, STR.captions.listeningToTheSpeech);
           worker.postMessage({ audio: part, model, language });
         });
         words.push(...found.map((w) => ({ text: w.text, from: base + w.from, to: Math.min(length, base + Math.max(w.to, w.from + 0.08)) })));
       }
       from += end / 16000;
-      onProgress(Math.min(1, from / length), "Listening to the speech");
+      onProgress(Math.min(1, from / length), STR.captions.listeningToTheSpeech);
     }
   } finally {
     worker.terminate();
@@ -98,4 +99,4 @@ export function fromSrt(text, style) {
   if (!items.length) throw new Error("No captions were found in this file. Use an .srt or .vtt file.");
   return items;
 }
-export const newCaption = (style, start) => captionItem(style, { start, duration: 2, text: "New caption", words: timeWords("New caption", 2) });
+export const newCaption = (style, start) => captionItem(style, { start, duration: 2, text: STR.captions.newCaption, words: timeWords(STR.captions.newCaption, 2) });

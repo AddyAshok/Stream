@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { STR } from "../strings.js";
 
 const TOOLBAR_IDLE_MS = 3000;
 
-/** Focus mode (UI chhupao), full screen, aur focus mode ka apne aap chhupne wala toolbar. */
+/** Hide UI (focus mode), full screen, and the toolbar that Hide UI shows again on a tap or click. */
 export function useViewMode({ roomRef, forceFocus, onError }) {
   const [focusWanted, setFocus] = useState(false);
   const focus = focusWanted || forceFocus; // 16:9 recording always hides the UI
@@ -19,8 +20,8 @@ export function useViewMode({ roomRef, forceFocus, onError }) {
       if (on === wasOn) return;
       wasOn = on;
       setFullscreen(on);
-      // Full screen mein Escape browser khud kha leta hai (keydown nahi aata),
-      // isliye button ke bina bahar aana = Escape, aur UI wapas lao.
+      // In full screen the browser takes Escape itself (no keydown arrives),
+      // so leaving without the button means Escape: bring the UI back.
       if (!on && !exitedByButton.current) setFocus(false);
       exitedByButton.current = false;
     }
@@ -28,32 +29,44 @@ export function useViewMode({ roomRef, forceFocus, onError }) {
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, [roomRef]);
 
-  // Focus mode mein mouse, tap ya keyboard se toolbar dikhao, phir thodi der baad chhupao.
+  // Hide UI starts hidden. A tap, click or key shows everything for a moment; moving the mouse only
+  // keeps it there. While recording 16:9, moving the mouse is enough, so Stop is easy to reach.
   useEffect(() => {
     if (!focus) return;
     let timer;
+    let isAwake = false;
+    function sleep() {
+      isAwake = false;
+      setToolbarAwake(false);
+    }
     function wake() {
+      isAwake = true;
       setToolbarAwake(true);
       clearTimeout(timer);
-      timer = setTimeout(() => setToolbarAwake(false), TOOLBAR_IDLE_MS);
+      timer = setTimeout(sleep, TOOLBAR_IDLE_MS);
     }
+    const onMove = () => (isAwake || forceFocus) && wake();
     function onKeyDown(e) {
       if (e.key === "Escape") setFocus(false);
       else wake();
     }
-    wake();
-    window.addEventListener("pointermove", wake);
+    if (forceFocus) wake();
+    else {
+      document.activeElement?.blur(); // a focused button would keep the toolbar in sight
+      sleep();
+    }
+    window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerdown", wake);
     window.addEventListener("keydown", onKeyDown);
     return () => {
       clearTimeout(timer);
-      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", wake);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [focus]);
+  }, [focus, forceFocus]);
 
-  // Sirf click handler se chalao: browser user ke click ke bina full screen nahi deta.
+  // Call only from a click handler: browsers refuse full screen without a user's click.
   async function toggleFullscreen() {
     try {
       if (fullscreen) {
@@ -64,7 +77,7 @@ export function useViewMode({ roomRef, forceFocus, onError }) {
       }
     } catch {
       exitedByButton.current = false;
-      onError("The browser did not allow full screen. This feature does not work on iPhone.");
+      onError(STR.useViewMode.theBrowserDidNotAllow);
     }
   }
 

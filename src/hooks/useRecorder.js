@@ -5,12 +5,13 @@ import { createFormatRecorder, recordingType } from "../lib/formatRecorder.js";
 import { createMeetingCanvas } from "../lib/meetingCanvas.js";
 import { pickRecordingScale } from "../lib/pickRecordingSize.js";
 import { captureRoom, WrongTabError } from "../lib/tabCapture.js";
+import { STR } from "../strings.js";
 
 const SLOW_FPS = 20;
 const SLOW_SECONDS = 5;
 
-const UNSUPPORTED = "Is device par full screen recording support nahi hai. Laptop/desktop Chrome ya Edge use karein.";
-const PICK_THIS_TAB = "Is tab ko select karein aur 'Share tab audio' ON rakhein.";
+const UNSUPPORTED = STR.useRecorder.thisDeviceDoesNotSupport;
+const PICK_THIS_TAB = STR.common.selectThisTabAndKeep;
 const canRecordTab = () => canCaptureScreen() && deviceType() !== "mobile";
 
 /** An audio mix with its own AudioContext. */
@@ -80,7 +81,7 @@ export function useRecorder({ getStage, draw, quality, reelLimit, audioTracks, o
   async function start(wanted) {
     const fresh = wanted.filter((format) => !recorders.current.has(format));
     if (!fresh.length || starting) return;
-    if (!recordingType()) return onError("This browser does not support recording. Use Chrome or Edge.");
+    if (!recordingType()) return onError(STR.useRecorder.thisBrowserDoesNotSupport);
     const hasTab = fresh.includes("16:9");
     if (hasTab && !canRecordTab()) return onError(UNSUPPORTED);
     setStarting(true);
@@ -90,7 +91,7 @@ export function useRecorder({ getStage, draw, quality, reelLimit, audioTracks, o
       // The tab comes first: the browser only allows it right after the click.
       if (hasTab) opened.push(["16:9", await openTab()]);
       if (fresh.includes("9:16")) opened.push(["9:16", await openReel()]);
-      if (!latest.current.isLive) throw new Error("the meeting has ended.");
+      if (!latest.current.isLive) throw new Error(STR.useRecorder.theMeetingHasEnded);
       const created = opened.map(([format, { source, tracks }]) => {
         const mix = { ...openMix(tracks()), tracks };
         mixes.current.set(format, mix);
@@ -115,7 +116,7 @@ export function useRecorder({ getStage, draw, quality, reelLimit, audioTracks, o
       if (hasTab) setCapture(null);
       if (err instanceof WrongTabError) onError(PICK_THIS_TAB);
       // NotAllowedError: the host closed the browser's dialog.
-      else if (err.name !== "NotAllowedError") onError(`Recording did not start: ${err.message}`);
+      else if (err.name !== "NotAllowedError") onError(STR.useRecorder.recordingDidNotStart(err.message));
     } finally {
       setStarting(false);
     }

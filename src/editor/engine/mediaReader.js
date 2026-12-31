@@ -1,5 +1,6 @@
 import { ALL_FORMATS, AudioSampleSink, BlobSource, Input, VideoSampleSink } from "mediabunny";
 import { RATE, reduceNoise } from "./dsp.js";
+import { STR } from "../../strings.js";
 
 const BLOCK = 4; // seconds of sound decoded at a time
 const KEEP_BLOCKS = 24;
@@ -94,8 +95,8 @@ const REVERSE_STEP = 0.4; // seconds decoded at once when playing backwards
 export async function createFrameReader(blob, isReverse) {
   const input = openInput(blob);
   const track = await input.getPrimaryVideoTrack();
-  if (!track) throw new Error("This file has no video.");
-  if (!(await track.canDecode())) throw new Error("This browser cannot decode this video. Convert it to MP4 (H.264) first.");
+  if (!track) throw new Error(STR.mediaReader.thisFileHasNoVideo);
+  if (!(await track.canDecode())) throw new Error(STR.mediaReader.thisBrowserCannotDecodeThis);
   const sink = new VideoSampleSink(track);
   const width = await track.getDisplayWidth();
   const height = await track.getDisplayHeight();

@@ -1,6 +1,7 @@
 import ControlButton from "./ControlButton.jsx";
 import { PreviewIcon, RecordIcon, StopIcon } from "./Icons.jsx";
 import { formatDuration } from "../lib/utils.js";
+import { STR } from "../strings.js";
 
 function RecordButton({ format, recorder, disabled }) {
   const isOn = recorder.isRecording(format);
@@ -12,7 +13,7 @@ function RecordButton({ format, recorder, disabled }) {
       disabled={disabled}
       onClick={() => (isOn ? recorder.stop(format) : recorder.start([format]))}
     >
-      {isOn ? <>Stop {format} <span className="rec">REC {formatDuration(recorder.seconds(format))}</span></> : `Record ${format}`}
+      {isOn ? <>{STR.common.stop} {format} <span className="rec">{STR.common.rec} {formatDuration(recorder.seconds(format))}</span></> : STR.recordButtons.record(format)}
     </ControlButton>
   );
 }
@@ -25,11 +26,11 @@ export default function RecordButtons({ recorder, isLive, canPreview, onPreview 
       <RecordButton format="16:9" recorder={recorder} disabled={disabled} />
       <RecordButton format="9:16" recorder={recorder} disabled={disabled} />
       {recorder.recording ? (
-        <ControlButton icon={StopIcon} short="Stop all" className="off" onClick={recorder.stopAll}>Stop all</ControlButton>
+        <ControlButton icon={StopIcon} short={STR.recordButtons.stopAll} className="off" onClick={recorder.stopAll}>{STR.recordButtons.stopAll}</ControlButton>
       ) : (
-        <ControlButton icon={RecordIcon} short="Both" disabled={disabled} onClick={() => recorder.start(["16:9", "9:16"])}>Record both</ControlButton>
+        <ControlButton icon={RecordIcon} short={STR.recordButtons.both} disabled={disabled} onClick={() => recorder.start(["16:9", "9:16"])}>{STR.recordButtons.recordBoth}</ControlButton>
       )}
-      <ControlButton icon={PreviewIcon} short="Preview" disabled={!canPreview} onClick={onPreview}>Preview</ControlButton>
+      <ControlButton icon={PreviewIcon} short={STR.common.preview} disabled={!canPreview} onClick={onPreview}>{STR.common.preview}</ControlButton>
     </>
   );
 }

@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { FRAME_SIZE } from "../config.js";
+import { STR } from "../strings.js";
 
 const COLORS = [
-  { name: "Navy", value: "#14213d" },
-  { name: "Green", value: "#1b4332" },
-  { name: "Purple", value: "#3c1361" },
+  { name: STR.previewSettings.navy, value: "#14213d" },
+  { name: STR.previewSettings.green, value: "#1b4332" },
+  { name: STR.previewSettings.purple, value: "#3c1361" },
 ];
 
 function Choice({ label, value, options, onChange }) {
@@ -36,7 +37,7 @@ function FrameSizeSetting({ size, onChange }) {
 
   return (
     <fieldset className="setting">
-      <legend>Frame size ({min}% to {max}%)</legend>
+      <legend>{STR.previewSettings.frameSize}{min}{STR.previewSettings.to} {max}%)</legend>
       <div className="setting-row">
         {presets.map(([name, value]) => (
           <button
@@ -53,7 +54,7 @@ function FrameSizeSetting({ size, onChange }) {
           className="percent-input"
           type="number"
           inputMode="numeric"
-          aria-label="Frame size in percent"
+          aria-label={STR.previewSettings.frameSizeInPercent}
           min={min}
           max={max}
           value={typed ?? size}
@@ -63,7 +64,7 @@ function FrameSizeSetting({ size, onChange }) {
         />
         <span className="percent-sign">%</span>
       </div>
-      <input type="range" aria-label="Frame size" min={min} max={max} value={size} onChange={(e) => onChange(Number(e.target.value))} />
+      <input type="range" aria-label={STR.previewSettings.frameSize2} min={min} max={max} value={size} onChange={(e) => onChange(Number(e.target.value))} />
     </fieldset>
   );
 }
@@ -79,7 +80,7 @@ function BackgroundSetting({ background, onChange }) {
       onChange({ color: "", image: await createImageBitmap(file) });
       setError("");
     } catch {
-      setError("This image could not be opened. Try a JPG or PNG.");
+      setError(STR.previewSettings.thisImageCouldNotBe);
     }
   }
 
@@ -96,12 +97,12 @@ function BackgroundSetting({ background, onChange }) {
   );
   return (
     <fieldset className="setting">
-      <legend>Background</legend>
+      <legend>{STR.common.background}</legend>
       <div className="setting-row">
-        {button("None", "")}
+        {button(STR.common.none, "")}
         {COLORS.map((c) => button(c.name, c.value))}
         <label className={`btn small ${background.image ? "active" : ""}`}>
-          {background.image ? "Change image" : "Upload image"}
+          {background.image ? STR.previewSettings.changeImage : STR.previewSettings.uploadImage}
           <input className="sr-only" type="file" accept="image/*" onChange={upload} />
         </label>
       </div>
@@ -115,26 +116,26 @@ export default function PreviewSettings({ settings, onChange }) {
   return (
     <div className="preview-settings">
       <Choice
-        label="Layout"
+        label={STR.common.layout}
         value={settings.layout}
-        options={[["equal", "Equal"], ["speaker", "Active speaker"]]}
+        options={[["equal", STR.previewSettings.equal], ["speaker", STR.previewSettings.activeSpeaker]]}
         onChange={(layout) => onChange({ layout })}
       />
       <Choice
-        label="Phone tiles"
+        label={STR.previewSettings.phoneTiles}
         value={settings.phoneFit}
-        options={[["blur", "Blur"], ["letterbox", "Letterbox"], ["crop", "Crop"]]}
+        options={[["blur", STR.common.blur], ["letterbox", STR.common.letterbox], ["crop", STR.common.crop]]}
         onChange={(phoneFit) => onChange({ phoneFit })}
       />
       <FrameSizeSetting size={settings.frameSize} onChange={(frameSize) => onChange({ frameSize })} />
       <BackgroundSetting background={settings.background} onChange={(background) => onChange({ background })} />
       <label className="setting">
-        Tile transparency: {settings.transparency}%
+        {STR.previewSettings.tileTransparency} {settings.transparency}%
         <input type="range" min="0" max="100" value={settings.transparency} onChange={(e) => onChange({ transparency: Number(e.target.value) })} />
       </label>
       <label className="check">
         <input type="checkbox" checked={settings.badges} onChange={(e) => onChange({ badges: e.target.checked })} />
-        Name badges
+        {STR.previewSettings.nameBadges}
       </label>
     </div>
   );

@@ -8,9 +8,11 @@ const startedAt = Date.now();
 export function logJoin(stage, detail) {
   const line = `+${((Date.now() - startedAt) / 1000).toFixed(1)}s [${stage}] ${detail}`;
   entries.push(line);
-  if (entries.length > 60) entries.shift();
+  if (entries.length > 150) entries.shift();
   console.info(`join ${line}`);
 }
+
+export const recentLog = (count) => entries.slice(-count);
 
 export const joinDetails = () =>
   [new Date().toISOString(), navigator.userAgent, `online: ${navigator.onLine}, https: ${window.isSecureContext}`, ...entries].join("\n");

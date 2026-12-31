@@ -1,3 +1,5 @@
+import { STR } from "../../strings.js";
+
 /** Promise-based calls to the editor worker, with progress and cancel. */
 export function createWorkerClient() {
   let worker = null;
@@ -15,7 +17,7 @@ export function createWorkerClient() {
       else call.resolve(data.result);
     };
     worker.onerror = (e) => {
-      const error = new Error(e.message || "The editor stopped working. Please try again.");
+      const error = new Error(e.message || STR.workerClient.theEditorStoppedWorkingPlease);
       waiting.forEach((call) => call.reject(error));
       waiting.clear();
       worker.terminate();

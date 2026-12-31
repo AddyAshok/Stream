@@ -4,6 +4,7 @@ import { unlockCallAudio } from "../lib/callAudio.js";
 import { inAppBrowser } from "../lib/device.js";
 import { copyText } from "../lib/utils.js";
 import { CameraIcon, CameraOffIcon, MicIcon, MicOffIcon } from "./Icons.jsx";
+import { STR } from "../strings.js";
 
 /** WhatsApp, Instagram and similar apps open links in their own limited browser. Joining still works. */
 function InAppBanner() {
@@ -11,10 +12,10 @@ function InAppBanner() {
   if (!inAppBrowser()) return null;
   const copy = async () => setState((await copyText(window.location.href)) ? "copied" : "shown");
   return (
-    <section className="in-app" aria-label="Browser tip">
-      <p>For the best experience, open this link in Chrome or Safari.</p>
-      <button className="btn small" type="button" onClick={copy}>{state === "copied" ? "Link copied" : "Copy link"}</button>
-      {state === "shown" && <input readOnly aria-label="Link to copy" value={window.location.href} onFocus={(e) => e.target.select()} />}
+    <section className="in-app" aria-label={STR.lobby.browserTip}>
+      <p>{STR.lobby.forTheBestExperienceOpen}</p>
+      <button className="btn small" type="button" onClick={copy}>{state === "copied" ? STR.lobby.linkCopied : STR.lobby.copyLink}</button>
+      {state === "shown" && <input readOnly aria-label={STR.lobby.linkToCopy} value={window.location.href} onFocus={(e) => e.target.select()} />}
     </section>
   );
 }
@@ -66,27 +67,27 @@ export default function Lobby({ media, defaultName, onJoin }) {
     <main className="setup lobby">
       <InAppBanner />
       <form className="setup-card" onSubmit={handleSubmit}>
-        <p className="app-title">Video Interview</p>
-        <h1>Join the interview</h1>
+        <p className="app-title">{STR.common.videoInterview}</p>
+        <h1>{STR.lobby.joinTheInterview}</h1>
         <div className={`lobby-preview ${camOn ? "" : "empty"}`}>
-          {camOn ? <video ref={videoRef} className="mirrored" autoPlay playsInline muted aria-label="Your camera" /> : <span>Camera is off</span>}
+          {camOn ? <video ref={videoRef} className="mirrored" autoPlay playsInline muted aria-label={STR.lobby.yourCamera} /> : <span>{STR.common.cameraIsOff}</span>}
         </div>
-        <label htmlFor="name">Your name</label>
+        <label htmlFor="name">{STR.common.yourName}</label>
         <input id="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="name" disabled={isAsking} required />
         <div className="lobby-toggles">
-          <Toggle label="Mic" on={media.micOn} onIcon={MicIcon} offIcon={MicOffIcon} onClick={media.toggleMic} />
-          <Toggle label="Camera" on={camOn} onIcon={CameraIcon} offIcon={CameraOffIcon} onClick={media.toggleCam} />
+          <Toggle label={STR.common.mic} on={media.micOn} onIcon={MicIcon} offIcon={MicOffIcon} onClick={media.toggleMic} />
+          <Toggle label={STR.common.camera} on={camOn} onIcon={CameraIcon} offIcon={CameraOffIcon} onClick={media.toggleCam} />
         </div>
         {message && <p className="notice" role="alert">{message}</p>}
         {isAsking ? (
           <>
-            <p role="status">Your browser is asking to use the mic. Allow it to speak, or block it to only listen.</p>
-            <button className="btn" type="button" onClick={joinWithoutMic}>Join without mic</button>
+            <p role="status">{STR.lobby.yourBrowserIsAskingTo}</p>
+            <button className="btn" type="button" onClick={joinWithoutMic}>{STR.lobby.joinWithoutMic}</button>
           </>
         ) : (
-          <button className="btn primary" type="submit" disabled={!trimmed}>Join</button>
+          <button className="btn primary" type="submit" disabled={!trimmed}>{STR.lobby.join}</button>
         )}
-        <p className="hint">Mic and camera are off when you join, unless you turn them on. The camera is optional.</p>
+        <p className="hint">{STR.lobby.micAndCameraAreOff}</p>
       </form>
     </main>
   );

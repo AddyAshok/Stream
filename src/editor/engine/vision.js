@@ -1,4 +1,5 @@
 import { FaceDetector, FilesetResolver, ImageSegmenter } from "@mediapipe/tasks-vision";
+import { STR } from "../../strings.js";
 
 /** Finding faces and people, on this device. The files are part of the app (public/vision). */
 const path = (name) => new URL(`vision/${name}`, document.baseURI).href;
@@ -9,7 +10,7 @@ async function openVideo(blob) {
   Object.assign(video, { muted: true, playsInline: true, preload: "auto", src: URL.createObjectURL(blob) });
   await new Promise((resolve, reject) => {
     video.onloadeddata = resolve;
-    video.onerror = () => reject(new Error("This video could not be opened."));
+    video.onerror = () => reject(new Error(STR.vision.thisVideoCouldNotBe));
   });
   const seek = (time) => new Promise((resolve) => {
     if (Math.abs(video.currentTime - time) < 0.001) return resolve();
@@ -47,7 +48,7 @@ export async function trackFace(options) {
   } finally {
     detector.close();
   }
-  if (!found.length) throw new Error("No face was found in this clip.");
+  if (!found.length) throw new Error(STR.vision.noFaceWasFoundIn);
   return found.map((f, i) => {
     const near = found.slice(Math.max(0, i - 2), i + 3);
     return { t: f.t, x: near.reduce((s, n) => s + n.x, 0) / near.length, y: near.reduce((s, n) => s + n.y, 0) / near.length };

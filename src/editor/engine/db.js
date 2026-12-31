@@ -1,3 +1,5 @@
+import { STR } from "../../strings.js";
+
 /** Projects and media in this browser only: details in IndexedDB, big files in the browser's private file area (OPFS). */
 let opening;
 function open() {
@@ -22,7 +24,7 @@ async function run(store, mode, action) {
     const transaction = db.transaction(store, mode);
     const request = action(transaction.objectStore(store));
     transaction.oncomplete = () => resolve(request?.result);
-    transaction.onerror = transaction.onabort = () => reject(transaction.error || new Error("The browser storage is full or blocked."));
+    transaction.onerror = transaction.onabort = () => reject(transaction.error || new Error(STR.db.theBrowserStorageIsFull));
   });
 }
 

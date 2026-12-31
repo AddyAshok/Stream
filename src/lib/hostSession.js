@@ -9,9 +9,11 @@ import { cleanFit } from "./tileLook.js";
 import { closeWhenDead } from "./watchConnection.js";
 import { cleanName, createId } from "./utils.js";
 
+const cleanTrackId = (id) => (typeof id === "string" ? id.slice(0, 100) : "");
+
 /**
- * Interviewer ka session: meeting ka "server". Saare permission faisle yahin hote hain.
- * Participant sirf request bhejta hai; status, member list, mute aur chat yahin se sabko jaate hain.
+ * The interviewer's session: the "server" of the meeting. Every permission is decided here.
+ * Participants only send requests; status, member list, mute and chat go out from here.
  *
  * Participant -> host: join, request, media, chat, relay, leave
  * Host -> participant: welcome, denied, rejected, approved, meeting, chat, closed
@@ -22,9 +24,8 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   const clients = new Set(); // { conn, id, token, device, deviceType, name, ready, mic, video, screen, seq, requested }
   let online = false;
   let recording = ""; // "16:9", "9:16", "both" or nothing
-  let presenterId = ""; // whoever is sharing a screen; one person at a time
 
-  // Time par based seq host ke refresh ke baad bhi hamesha badhta hi hai.
+  // seq is based on the time, so it keeps growing after the host refreshes.
   let lastSeq = 0;
   const nextSeq = () => (lastSeq = Math.max(lastSeq + 1, Date.now()));
   const self = {
@@ -35,9 +36,9 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     fit: "blur",
     landscape: false, // phone held sideways
     ready: false,
-    mic: true,
-    video: true,
-    screen: false,
+    mic: false, // off until the interviewer turns them on
+    video: false,
+    screen: "", // id of the shared screen's video track; "" while not sharing
     hostMuted: false,
     seq: nextSeq(),
   };
@@ -48,9 +49,9 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     relay.sync({ streams });
     handlers.onStreams(streams);
   } });
-  const screens = createScreenLinks({ getPeer: () => signaling.peer, onScreen: (screen) => {
-    relay.sync({ screen });
-    handlers.onScreen(screen);
+  const screens = createScreenLinks({ getPeer: () => signaling.peer, onScreens: (screens) => {
+    relay.sync({ screens });
+    handlers.onScreens(screens);
   } });
 
   // ---- State ----
@@ -60,34 +61,32 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   const memberList = () => [
     self,
     ...joined().map((c) => ({ ...c, isHost: false, hostMuted: Boolean(findInvite(c.token)?.hostMuted) })),
-  ].map(({ id, name, isHost, deviceType: type, fit, landscape, mic, video, hostMuted, seq }) => ({
-    id, name, isHost, deviceType: type, fit: cleanFit(fit), landscape: landscape === true, mic, video, hostMuted, seq,
+  ].map(({ id, name, isHost, deviceType: type, fit, landscape, mic, video, screen, hostMuted, seq }) => ({
+    id, name, isHost, deviceType: type, fit: cleanFit(fit), landscape: landscape === true, mic, video, screen, hostMuted, seq,
   }));
 
   function send(client, message) {
     if (client.conn.open) client.conn.send(message);
   }
 
-  /** Har badlav ke baad: save karo, sabko bhejo, connections aur UI update karo. */
+  /** After every change: save, tell everyone, update connections and the UI. */
   function publish() {
     saveRoom(roomId, room);
     const members = memberList();
-    if (!members.some((m) => m.id === presenterId)) presenterId = "";
     const meeting = {
       type: "meeting",
       status: room.status,
       elapsed: room.startedAt ? Date.now() - room.startedAt : 0,
       recording,
-      presenterId,
     };
     for (const c of clients) {
-      // Lobby wale ko member list nahi milti, isliye wo kisi se jud nahi sakta.
+      // People in the lobby do not get the member list, so they cannot connect to anyone.
       if (c.token) send(c, { ...meeting, members: c.seq ? members : [] });
     }
     if (room.status === "ongoing" && self.ready) {
       mesh.sync(members, selfId);
-      screens.sync(members, selfId, presenterId);
-      relay.sync({ members, presenterId });
+      screens.sync(members, selfId);
+      relay.sync({ members });
     }
     handlers.onState({
       phase: online ? "joined" : "connecting",
@@ -96,7 +95,6 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       selfId,
       members,
       recording,
-      presenterId,
       invites: room.invites.map((invite) => {
         const client = [...clients].find((c) => c.token === invite.token);
         return { ...invite, state: client ? (client.seq ? "joined" : "lobby") : "offline" };
@@ -108,14 +106,14 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   function close(client, reason) {
     clients.delete(client);
     send(client, { type: "closed", reason });
-    setTimeout(() => client.conn.close(), 500); // message pahunchne ka time
+    setTimeout(() => client.conn.close(), 500); // time for the message to arrive
   }
 
   // ---- Access rules ----
 
   const isFull = () => joined().length + 1 >= MAX_PARTICIPANTS;
 
-  /** Andar aane ka akela raasta: invited + meeting ongoing + jagah khaali. */
+  /** The only way in: invited + meeting ongoing + a free seat. */
   function admit(client) {
     if (room.status !== "ongoing" || !self.ready) return;
     if (!client.token || !client.ready || client.seq) return;
@@ -132,7 +130,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     const invite = findInvite(String(msg.token || ""));
     if (!invite) return send(client, { type: "denied" });
 
-    // Ek invite = ek insaan. Usi browser se dobara aaye to purana connection hatao.
+    // One invite = one person. If the same browser comes back, drop the old connection.
     const existing = [...clients].find((c) => c.token === invite.token);
     if (existing && existing.device !== client.device) return close(client, "in-use");
     if (existing) close(existing, "replaced");
@@ -140,12 +138,6 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     client.token = invite.token;
     client.requested = false;
     send(client, { type: "welcome" });
-  }
-
-  /** First come, first served. Only someone inside the meeting can present. */
-  function updatePresenter(person) {
-    if (!person.screen && presenterId === person.id) presenterId = "";
-    if (person.screen && person.seq && !presenterId && room.status === "ongoing") presenterId = person.id;
   }
 
   function relayChat(from, text) {
@@ -159,7 +151,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     if (from !== self) handlers.onChat(message);
   }
 
-  // Participant ka data bharose layak nahi: har message ki permission yahin check hoti hai.
+  // Participant data cannot be trusted: every message is checked here.
   function handleMessage(client, msg) {
     if (!clients.has(client) || !msg || typeof msg !== "object") return;
     if (msg.type === "join") handleJoin(client, msg);
@@ -169,9 +161,8 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       client.ready = client.ready || msg.ready === true;
       client.mic = msg.mic === true;
       client.video = msg.video === true;
-      client.screen = msg.screen === true;
+      client.screen = cleanTrackId(msg.screen);
       admit(client);
-      updatePresenter(client);
     } else if (msg.type === "fit" && client.token) client.fit = cleanFit(msg.mode);
     else if (msg.type === "orient" && client.token) client.landscape = msg.landscape === true;
     else if (msg.type === "relay" && client.seq) return relay.want(client.id, client.seq, String(msg.source), msg.on === true);
@@ -181,8 +172,8 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   }
 
   function handleConnection(conn) {
-    if (clients.size >= 50) return conn.close(); // spam se bachao
-    const client = { conn, id: conn.peer, token: null, name: "", ready: false, mic: false, video: false, seq: 0 };
+    if (clients.size >= 50) return conn.close(); // protects against spam
+    const client = { conn, id: conn.peer, token: null, name: "", ready: false, mic: false, video: false, screen: "", seq: 0 };
     clients.add(client);
     // PeerJS says nothing when a connection never opens. Without this, failed attempts pile up
     // until the limit above refuses everyone.
@@ -219,7 +210,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   }
   const findRequest = (id) => [...clients].find((c) => c.id === id && c.requested);
 
-  // ---- Interviewer ke actions ----
+  // ---- Interviewer's actions ----
   return {
     start() {
       if (room.status !== "waiting" || !self.ready) return;
@@ -228,12 +219,11 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       [...clients].forEach(admit);
       publish();
     },
-    /** Sabko disconnect karo. Peer chalu rehta hai taaki baad mein aane wale ko "ended" dikhe. */
+    /** Disconnect everyone. The peer keeps running, so latecomers see "ended". */
     end() {
       if (room.status !== "ongoing") return;
       room.status = "ended";
       recording = "";
-      presenterId = "";
       [...clients].forEach((c) => close(c, "ended"));
       relay.close();
       mesh.close();
@@ -264,7 +254,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       send(client, { type: "rejected" });
       publish();
     },
-    /** Invite par save hota hai, taaki participant refresh karke mute se na bach sake. */
+    /** Saved on the invite, so a refresh does not get a participant out of the mute. */
     setHostMuted(id, on) {
       const invite = findInvite(joined().find((c) => c.id === id)?.token);
       if (!invite) return;
@@ -272,8 +262,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       publish();
     },
     setMedia({ ready, mic, video, screen }) {
-      Object.assign(self, { ready, mic, video, screen });
-      updatePresenter(self);
+      Object.assign(self, { ready, mic, video, screen: cleanTrackId(screen) });
       if (ready) [...clients].forEach(admit);
       publish();
     },
@@ -293,6 +282,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     sendChat: (text) => relayChat(self, text),
     replaceTrack: mesh.replaceTrack,
     getDecodedFrames: mesh.decodedFrames,
+    getLinks: mesh.links,
     destroy() {
       relay.close();
       mesh.close();

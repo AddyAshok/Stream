@@ -11,17 +11,18 @@ const read = (key) => {
 /**
  * Which tile this user has made large. Personal: it is kept in this tab only and never sent.
  * It resets when a screen share starts (so the screen is shown) and stops (back to the grid).
+ * shares: the ids of the current shares as one text.
  */
-export function useSpotlight(roomId, presenterId) {
+export function useSpotlight(roomId, shares) {
   const key = `spotlight-${roomId}`;
   const [spotlightId, setSpotlightId] = useState(() => read(key));
-  const lastPresenter = useRef(presenterId);
+  const lastShares = useRef(shares);
 
   useEffect(() => {
-    if (lastPresenter.current === presenterId) return;
-    lastPresenter.current = presenterId;
+    if (lastShares.current === shares) return;
+    lastShares.current = shares;
     setSpotlightId("");
-  }, [presenterId]);
+  }, [shares]);
 
   useEffect(() => {
     try {

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { SCREEN_CONSTRAINTS } from "../config.js";
 import { createFileShare } from "../lib/fileShare.js";
+import { STR } from "../strings.js";
 
 /** Picks a screen, window or tab to share (with audio when offered), or photos and videos on phones. Sending happens in screenLinks.js. */
 export function useScreenShare({ canShare, onError }) {
@@ -34,7 +35,7 @@ export function useScreenShare({ canShare, onError }) {
       setScreenStream(stream);
     } catch (err) {
       // NotAllowedError means the user closed the picker, which is not an error.
-      if (err.name !== "NotAllowedError") onError(`Screen sharing did not start: ${err.message}`);
+      if (err.name !== "NotAllowedError") onError(STR.useScreenShare.screenSharingDidNotStart(err.message));
     }
   }
 
@@ -42,7 +43,7 @@ export function useScreenShare({ canShare, onError }) {
   async function startFiles(files) {
     try {
       const isKnown = files.every((f) => /^(image|video)\//.test(f.type));
-      if (!isKnown) throw new Error("choose photos or a video.");
+      if (!isKnown) throw new Error(STR.useScreenShare.choosePhotosOrAVideo);
       const share = await createFileShare(files, { onPlaying: setIsPlaying });
       if (!canShareRef.current || streamRef.current) {
         share.stream.getTracks().forEach((t) => t.stop());
@@ -53,7 +54,7 @@ export function useScreenShare({ canShare, onError }) {
       setFileShare(share);
       setScreenStream(share.stream);
     } catch (err) {
-      onError(`Sharing did not start: ${err.message}`);
+      onError(STR.useScreenShare.sharingDidNotStart(err.message));
     }
   }
 

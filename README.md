@@ -41,7 +41,7 @@ Double-clicking `dist/index.html` does not work; it has to be served.
 
 A participant first sees a lobby with their name, a mic switch and a camera switch. Nothing connects before **Join**.
 
-- **Mic and camera are off** when joining. Join asks for the mic; the camera is asked for only when it is turned on.
+- **Mic and camera are off** when joining, for the interviewer too. The interviewer is asked for each one only when turning it on. For a participant, Join asks for the mic (it stays off) and the camera is asked for when it is turned on. Starting a recording never turns them on.
 - **Nothing blocks joining.** With the mic blocked, the person listens. If the browser's question is not answered, **Join without mic** goes on.
 - **Host not there yet:** the page says so and joins by itself when the host starts.
 - **Problems:** each attempt has 15 seconds, and there are 3 attempts. The reason and a **Retry** button show after the first failure. After the third, trying stops until Retry is pressed or the internet comes back.
@@ -56,6 +56,13 @@ Everyone connects directly to everyone else. If a network blocks that between tw
 
 - Everyone in the meeting has one tile from the moment they join. Without a picture it shows their initials, name, and mic/camera off icons.
 - If someone's internet drops, their tile goes away after some seconds and returns by itself when the internet is back, without a refresh. The page keeps trying as long as their own internet is down. If only the interviewer is missing for 60 seconds, the call ends.
+
+- The mic and camera buttons are icons. While one is on, the button and that person's tile glow in the person's color. The person talking gets a stronger glow and a moving border line; other tiles stay still. **People** shows everyone's mic and camera.
+- If the browser holds back the sound, **Tap to enable audio** appears.
+
+### Debug panel
+
+Press **Shift+D** in the room, or add `&debug=1` to the address. It shows each person's mic, camera, connection (direct, TURN, or through the interviewer) and whether their video and sound are really playing. Problems are in red capitals, such as PAUSED, FROZEN or NOT RECEIVED. **Copy** copies everything, including people's names, for support.
 
 ### TURN server (environment variables)
 
@@ -103,7 +110,8 @@ Press **Full screen** on any tile (a corner icon on small tiles) to see that per
 
 - **Spotlight** (on every tile) makes one person large and moves the others to a strip. It is personal: only your own view changes. **Unspotlight** goes back to the grid.
 - **Audio** (in the toolbar) changes only what you hear: speaker, volume for everyone and for each person, **Mute all** (key M) and **Silent** (key S). The speaker icon on a tile mutes that person for you. The speaker and the main volume are remembered in this browser; the rest resets when the call ends. Recordings always keep everyone at full volume. Where the browser cannot choose the speaker, a note is shown instead.
-- **Share screen:** one person at a time. Everyone else sees the screen large, with "<Name> is sharing their screen", and the presenter's camera stays in the strip. The presenter sees the normal grid. The grid returns when sharing stops.
+- **Share screen:** several people can share at the same time. Each shared screen gets a large tile labelled "Screen sharing: <Name>", with a white line around it. People move to a strip below or beside it, whoever is sharing first. The presenter sees "You are sharing your screen" with **Stop sharing**, and their own share as a tile (a note instead of the picture when it is the whole screen, which would repeat inside itself). The normal grid returns when nobody shares. Every extra share costs each person more internet and CPU.
+- **Hide UI** (everyone) hides the toolbar, names and buttons on your own screen, also in full screen. A tap or click shows them for 3 seconds; **Show UI** or Escape turns it off.
 - **Full screen** above the shared screen works on desktop and mobile. On iPhone it fills the page instead of using the browser's full screen mode.
 - **Sharing from a phone:** **Share** offers photos or screenshots (with Back and Next) and a video with its sound. **Whole screen** also appears if the iPhone's browser supports screen capture. Android browsers do not let websites capture the screen; for that, join from a computer.
 - **Screen audio** is sent when the browser offers it: in Chrome and Edge, share a tab and tick the audio option.
@@ -142,7 +150,7 @@ Only the interviewer can record. Everyone else sees a "being recorded" notice.
 - **Not available while recording:** the buttons on the tiles (mute, spotlight, full screen).
 - **Size:** 1920x1080 on most laptops, slightly smaller in some window shapes.
 - **Browsers:** Chrome or Edge on a laptop or desktop. Phones show a message instead; they can still record 9:16.
-- **Slow video:** if someone's video shows no new picture for 3 seconds, the interviewer sees "<Name> ki video slow hai." The recording continues.
+- **Slow video:** if someone's video shows no new picture for 3 seconds, the interviewer sees "The video of <Name> is slow." The recording continues.
 
 Each person has their own animated gradient border (`src/lib/tileThemes.js`), on the page and in both recordings.
 
@@ -173,7 +181,7 @@ The preview and the reel use the same layout code (`src/lib/drawLayout.js`), so 
 
 The phone needs HTTPS, so test on the deployed site.
 
-1. **Laptop:** open the site, log in, create a room and allow camera and mic. Create one invite and send that link to the phone.
+1. **Laptop:** open the site, log in, create a room, then turn on the mic and camera and allow them. Create one invite and send that link to the phone.
 2. **Phone:** open the link in Chrome (Android) or Safari (iPhone), enter a name, press **Join**, and turn on the mic and camera.
 3. **Laptop:** press **Start Meeting**. Both tiles should be the same size.
 4. Upright, the phone tile should show a sharp person over a blurred background. Turn the phone sideways: the hint and the fit menu disappear and the video fills the tile without blur on both devices. Press **Full screen** on the phone's tile on the laptop.
@@ -225,6 +233,7 @@ Everything runs in the browser; no video is uploaded. Switching between YouTube 
 
 ```
 src/
+  strings.js                 all English text on screen, in one place
   config.js                  password, quality, mic, recording and connection settings
   App.jsx                    picks the screen from the URL and login state
   components/                UI

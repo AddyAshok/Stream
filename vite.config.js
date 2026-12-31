@@ -20,7 +20,7 @@ function checkEnv(env) {
 export default defineConfig(({ mode, command }) => {
   if (command === "build") checkEnv(loadEnv(mode, process.cwd(), "VITE_"));
   return {
-    // Relative paths, taaki dist folder kisi bhi static host par bina setup ke chale.
+    // Relative paths, so the dist folder works on any static host without setup.
     base: "./",
     plugins: [react()],
   };

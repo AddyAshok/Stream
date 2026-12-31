@@ -12,16 +12,16 @@ const GRACE_STEP_MS = 2000;
 const QUICK_REDIAL_MS = 500;
 
 /**
- * Participant ka session. Sirf interviewer ke data connection se aayi baat maanta hai.
+ * A participant's session. It trusts only what comes over the interviewer's data connection.
  *
- * phase: connecting (problem: why the last attempt failed) | failed (waits for retry) | offline (interviewer room mein nahi) | denied | requested | rejected |
- *        lobby | joined | reconnecting | closed (reason ke saath)
+ * phase: connecting (problem: why the last attempt failed) | failed (waits for retry) | offline (interviewer not in the room) | denied | requested | rejected |
+ *        lobby | joined | reconnecting | closed (with a reason)
  */
 export function createParticipantSession({ roomId, token, name, getOutgoingStream, handlers }) {
   const hostId = `hr-${roomId}`;
   let conn = null;
   let phase = "connecting";
-  let media = { ready: false, mic: false, video: false, screen: false };
+  let media = { ready: false, mic: false, video: false, screen: "" };
   let landscape = false; // my phone is held sideways
   let fit = "blur"; // how my phone video should look to others
   let closed = false;
@@ -31,9 +31,9 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
   let graceTimer;
   let slowTimer;
 
-  const relay = createRelayReceiver({ hostId, send: (msg) => send(msg), onStreams: handlers.onStreams, onScreen: handlers.onScreen });
+  const relay = createRelayReceiver({ hostId, send: (msg) => send(msg), onStreams: handlers.onStreams, onScreens: handlers.onScreens });
   const mesh = createMesh({ getPeer: () => signaling.peer, getOutgoingStream, onStreams: relay.setDirect });
-  const screens = createScreenLinks({ getPeer: () => signaling.peer, onScreen: relay.setDirectScreen });
+  const screens = createScreenLinks({ getPeer: () => signaling.peer, onScreens: relay.setDirectScreens });
   const isInside = () => ["lobby", "joined", "reconnecting"].includes(phase);
 
   const join = () => send({ type: "join", token, name, device: deviceId(), deviceType: deviceType() });
@@ -61,8 +61,8 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     clearTimeout(redialTimer);
     clearInterval(graceTimer);
     closeMedia();
-    setPhase("closed", { reason, members: [], recording: "", presenterId: "" });
-    setTimeout(() => signaling.destroy(), 500); // "leave" message pahunchne ka time
+    setPhase("closed", { reason, members: [], recording: "" });
+    setTimeout(() => signaling.destroy(), 500); // time for the "leave" message to arrive
   }
 
   function redialIn(ms) {
@@ -119,7 +119,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
   const onOnline = () => isPaused && retry();
   window.addEventListener("online", onOnline);
 
-  // Interviewer ka connection toota. Baaki logon ki call chalti rehti hai aur hum retry karte hain.
+  // The interviewer's connection broke. The call with the others goes on while we retry.
   function onHostLost() {
     if (closed) return;
     if (isInside()) {
@@ -160,7 +160,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
   }
 
   function dial() {
-    if (closed || isPaused || !signaling.peer?.open) return; // signaling khulte hi onOpen dobara dial karega
+    if (closed || isPaused || !signaling.peer?.open) return; // onOpen dials again as soon as signaling is up
     dropConn();
     const next = signaling.peer.connect(hostId, { serialization: "json", reliable: true });
     if (!next) return redialIn(RETRY_MS);
@@ -199,15 +199,14 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       const selfId = signaling.peer.id;
       const inside = msg.members.some((m) => m.id === selfId);
       mesh.sync(msg.members, selfId);
-      screens.sync(msg.members, selfId, msg.presenterId);
-      relay.sync(msg.members, selfId, msg.presenterId);
+      screens.sync(msg.members, selfId);
+      relay.sync(msg.members, selfId);
       setPhase(inside ? "joined" : "lobby", {
         status: msg.status,
         startedAt: msg.status === "ongoing" ? Date.now() - msg.elapsed : null,
         selfId,
         members: msg.members,
         recording: msg.recording || "",
-        presenterId: msg.presenterId || "",
       });
     } else if (msg.type === "denied") {
       clearInterval(graceTimer);
@@ -229,11 +228,11 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
   const signaling = createSignaling({
     onOpen: () => !conn?.open && dial(),
     onFail: (reason) => !conn?.open && fail("signaling", reason),
-    // Ye error kisi participant ki call se bhi aa sakta hai; wo mesh khud sambhalta hai.
+    // This error can also come from a call to a participant; the mesh handles that itself.
     onUnavailable: (message) => message.includes(hostId) && !conn?.open && onHostLost(),
     onUnsupported: () => finish("unsupported"),
     onCall: (call) => (isRelayCall(call) ? relay : isScreenCall(call) ? screens : mesh).receive(call),
-    onConnection: (stranger) => stranger.close(), // data sirf interviewer se
+    onConnection: (stranger) => stranger.close(), // data only from the interviewer
   });
 
   watchSlowness();
@@ -263,6 +262,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     sendChat: (text) => send({ type: "chat", text }),
     setScreen: screens.setLocal,
     replaceTrack: mesh.replaceTrack,
+    getLinks: async () => ({ ...(await mesh.links()), ...(await relay.links()) }),
     destroy() {
       closed = true;
       clearTimeout(slowTimer);

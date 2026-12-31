@@ -21,13 +21,13 @@ const DEFAULTS = {
  * isReady: keep every video open, so a recording has everyone's picture from its first frame.
  * isActive: a preview or a recording is running.
  */
-export function useStudio({ people, screenTile, largeId, spotlightId, isReady, isActive }) {
+export function useStudio({ people, screenTiles, largeId, spotlightId, isReady, isActive }) {
   const [settings, setSettings] = useState(DEFAULTS);
   const pool = useRef(null);
   pool.current ??= createVideoPool();
   const meter = useRef(null);
   const latest = useRef({});
-  latest.current = { people, screenTile, largeId, spotlightId, settings };
+  latest.current = { people, screenTiles, largeId, spotlightId, settings };
 
   const needsMeter = isActive && settings.layout === "speaker";
   useEffect(() => {
@@ -42,7 +42,7 @@ export function useStudio({ people, screenTile, largeId, spotlightId, isReady, i
   // Every render: follow people joining and leaving.
   useEffect(() => {
     meter.current?.sync(people.filter((p) => !p.hostMuted));
-    const shown = isReady || isActive ? [...people, screenTile].filter((t) => t?.stream) : [];
+    const shown = isReady || isActive ? [...people, ...screenTiles].filter((t) => t.stream) : [];
     pool.current.keep(shown.map((t) => t.id));
     shown.forEach((t) => pool.current.videoFor(t));
   });
@@ -55,7 +55,7 @@ export function useStudio({ people, screenTile, largeId, spotlightId, isReady, i
     const speaker = layout === "speaker" ? meter.current?.speakerId() || now.people[0]?.id : "";
     drawLayout(ctx, format, [...now.people, ...extra], {
       ...(isRoom ? ROOM_LOOK : look),
-      screen: now.screenTile,
+      screens: now.screenTiles,
       largeId: isRoom ? now.spotlightId : now.largeId || speaker,
       videoFor: pool.current.videoFor,
     });

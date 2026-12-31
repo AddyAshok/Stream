@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { addTrack, moveItem, patchTrack, projectLength, removeTrack, snapTime, trimItem } from "../engine/model.js";
 import { formatTime, itemEnd, sourceTime } from "../engine/time.js";
 import { LEVEL_RATE } from "../engine/mixer.js";
+import { STR } from "../../strings.js";
 
 const LABELS = 128; // width of the track names, same as in editor.css
 const SNAP_PIXELS = 8;
@@ -35,7 +36,7 @@ function Clip({ item, media, scale, isSelected, onSelect, onDrag }) {
       role="button"
       tabIndex={0}
       aria-pressed={isSelected}
-      aria-label={`${item.isCaption ? "caption" : item.type} ${name}, starts at ${formatTime(item.start)}, ${item.duration.toFixed(1)} seconds`}
+      aria-label={STR.timeline.startsAtSeconds(item.isCaption ? "caption" : item.type, name, formatTime(item.start), item.duration.toFixed(1))}
       onFocus={() => onSelect(item.id)}
       onPointerDown={(e) => onDrag(e, item, "move")}
     >
@@ -116,7 +117,7 @@ export default function Timeline({ project, media, time, scale, snap, selectedId
 
   const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find((s) => s * scale >= 60) || 1200;
   return (
-    <div className="timeline" ref={scroller} role="region" aria-label="Timeline">
+    <div className="timeline" ref={scroller} role="region" aria-label={STR.timeline.timeline}>
       <div className="timeline-inner" style={{ width: width + LABELS }}>
         <div className="ruler" onPointerDown={scrub}>
           <div className="track-label ruler-label">{formatTime(time)}</div>
@@ -128,13 +129,13 @@ export default function Timeline({ project, media, time, scale, snap, selectedId
             <div className="track-label">
               <span>{track.name}</span>
               {track.kind !== "text" && track.kind !== "overlay" && (
-                <button type="button" aria-pressed={Boolean(track.muted)} aria-label={`${track.muted ? "Unmute" : "Mute"} track ${track.name}`} onClick={() => edit((p) => patchTrack(p, track.id, { muted: !track.muted }))}>{track.muted ? "🔇" : "🔊"}</button>
+                <button type="button" aria-pressed={Boolean(track.muted)} aria-label={STR.timeline.track(track.muted ? STR.common.unmute : STR.common.mute, track.name)} onClick={() => edit((p) => patchTrack(p, track.id, { muted: !track.muted }))}>{track.muted ? "🔇" : "🔊"}</button>
               )}
               {track.kind !== "audio" && (
-                <button type="button" aria-pressed={Boolean(track.hidden)} aria-label={`${track.hidden ? "Show" : "Hide"} track ${track.name}`} onClick={() => edit((p) => patchTrack(p, track.id, { hidden: !track.hidden }))}>{track.hidden ? "🚫" : "👁"}</button>
+                <button type="button" aria-pressed={Boolean(track.hidden)} aria-label={STR.timeline.track(track.hidden ? STR.timeline.show : STR.timeline.hide, track.name)} onClick={() => edit((p) => patchTrack(p, track.id, { hidden: !track.hidden }))}>{track.hidden ? "🚫" : "👁"}</button>
               )}
               {!project.items.some((i) => i.trackId === track.id) && project.tracks.filter((t) => t.kind === track.kind).length > 1 && (
-                <button type="button" aria-label={`Remove track ${track.name}`} onClick={() => edit((p) => removeTrack(p, track.id))}>✕</button>
+                <button type="button" aria-label={STR.timeline.removeTrack(track.name)} onClick={() => edit((p) => removeTrack(p, track.id))}>✕</button>
               )}
             </div>
             <div className="track-lane" style={{ width }} data-track={track.id} onPointerDown={(e) => { onSelect(""); scrub(e); }}>
@@ -148,7 +149,7 @@ export default function Timeline({ project, media, time, scale, snap, selectedId
         <div className="playhead" style={{ left: LABELS + time * scale }} />
       </div>
       <div className="add-tracks">
-        <span className="hint">Add an empty row:</span>
+        <span className="hint">{STR.timeline.addAnEmptyRow}</span>
         {["video", "overlay", "text", "audio"].map((kind) => <button key={kind} className="btn small" type="button" onClick={() => edit((p) => addTrack(p, kind))}>{kind[0].toUpperCase() + kind.slice(1)}</button>)}
       </div>
     </div>

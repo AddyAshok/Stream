@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { SoundIcon, SoundOffIcon } from "./Icons.jsx";
+import { STR } from "../strings.js";
 
 const WIDTH = 320;
 const percent = (volume) => Math.round(volume * 100);
@@ -52,40 +53,40 @@ export default function AudioMenu({ audio, anchorRef, onClose }) {
 
   const isBlocked = audio.isSilent || !audio.hasRemote;
   return (
-    <div ref={ref} className="audio-menu" style={place} role="dialog" aria-label="Audio controls" onKeyDown={handleKeyDown}>
+    <div ref={ref} className="audio-menu" style={place} role="dialog" aria-label={STR.common.audio} onKeyDown={handleKeyDown}>
       <div className="audio-switches">
-        <button className={`btn small ${audio.isAllMuted ? "off" : ""}`} type="button" aria-pressed={audio.isAllMuted} aria-keyshortcuts="m" aria-label="Mute all incoming audio, only for you" disabled={isBlocked} onClick={audio.toggleAll}>
-          {audio.isAllMuted ? <SoundOffIcon /> : <SoundIcon />}{audio.isAllMuted ? "Unmute all" : "Mute all"} <kbd>M</kbd>
+        <button className={`btn small ${audio.isAllMuted ? "off" : ""}`} type="button" aria-pressed={audio.isAllMuted} aria-keyshortcuts="m" aria-label={STR.audioMenu.muteAllIncomingAudioOnly} disabled={isBlocked} onClick={audio.toggleAll}>
+          {audio.isAllMuted ? <SoundOffIcon /> : <SoundIcon />}{audio.isAllMuted ? STR.audioMenu.unmuteAll : STR.audioMenu.muteAll} <kbd>M</kbd>
         </button>
-        <button className={`btn small ${audio.isSilent ? "off" : ""}`} type="button" aria-pressed={audio.isSilent} aria-keyshortcuts="s" aria-label="Silent mode" disabled={!audio.hasRemote} onClick={audio.toggleSilent}>
-          <SoundOffIcon />{audio.isSilent ? "Silent is on" : "Silent"} <kbd>S</kbd>
+        <button className={`btn small ${audio.isSilent ? "off" : ""}`} type="button" aria-pressed={audio.isSilent} aria-keyshortcuts="s" aria-label={STR.audioMenu.silentMode} disabled={!audio.hasRemote} onClick={audio.toggleSilent}>
+          <SoundOffIcon />{audio.isSilent ? STR.common.silentIsOn : STR.audioMenu.silent} <kbd>S</kbd>
         </button>
       </div>
-      <h2>Volume</h2>
-      <VolumeSlider label="Volume of all incoming audio" volume={audio.volume} disabled={isBlocked || audio.isAllMuted} onChange={audio.setVolume} />
+      <h2>{STR.common.volume}</h2>
+      <VolumeSlider label={STR.audioMenu.volumeOfAllIncomingAudio} volume={audio.volume} disabled={isBlocked || audio.isAllMuted} onChange={audio.setVolume} />
       {audio.people.map((p) => (
         <div key={p.id} className="audio-person">
           <span className="person">{p.name}</span>
-          <VolumeSlider label={`Volume of ${p.name}`} volume={p.isOff ? 0 : p.volume} disabled={isBlocked || audio.isAllMuted} onChange={(v) => audio.setPersonVolume(p.id, v)} />
-          <button className={`btn small ${p.isOff ? "off" : ""}`} type="button" aria-label={`${p.isOff ? "Unmute" : "Mute"} ${p.name}, only for you`} disabled={isBlocked || audio.isAllMuted} onClick={() => audio.togglePerson(p.id, p.name)}>
+          <VolumeSlider label={STR.audioMenu.volumeOf(p.name)} volume={p.isOff ? 0 : p.volume} disabled={isBlocked || audio.isAllMuted} onChange={(v) => audio.setPersonVolume(p.id, v)} />
+          <button className={`btn small ${p.isOff ? "off" : ""}`} type="button" aria-label={STR.common.onlyForYou(p.isOff ? STR.common.unmute : STR.common.mute, p.name)} disabled={isBlocked || audio.isAllMuted} onClick={() => audio.togglePerson(p.id, p.name)}>
             {p.isOff ? <SoundOffIcon /> : <SoundIcon />}
           </button>
         </div>
       ))}
-      {!audio.hasRemote && <p className="hint">Nobody else is in the call yet.</p>}
-      <h2 id="output-title">Speaker</h2>
+      {!audio.hasRemote && <p className="hint">{STR.audioMenu.nobodyElseIsInThe}</p>}
+      <h2 id="output-title">{STR.audioMenu.speaker}</h2>
       {audio.canChooseOutput ? (
         <div role="radiogroup" aria-labelledby="output-title">
-          {[{ id: "", name: "System default" }, ...audio.devices].map((d) => (
+          {[{ id: "", name: STR.audioMenu.systemDefault }, ...audio.devices].map((d) => (
             <button key={d.id} className="audio-device" type="button" role="radio" aria-checked={audio.outputId === d.id} onClick={() => audio.setOutput(d.id)}>
               <span aria-hidden="true">{audio.outputId === d.id ? "✓" : ""}</span>{d.name}
             </button>
           ))}
         </div>
       ) : (
-        <p className="hint">This browser does not let websites choose the speaker. Choose it in your device's sound settings.</p>
+        <p className="hint">{STR.audioMenu.thisBrowserDoesNotLet}</p>
       )}
-      <p className="hint">These settings change only what you hear.</p>
+      <p className="hint">{STR.audioMenu.theseSettingsChangeOnlyWhat}</p>
     </div>
   );
 }

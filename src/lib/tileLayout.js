@@ -71,50 +71,71 @@ export function gridLayout(count, width, height, gap) {
   return { columns, rows, tileWidth, tileHeight, tiles };
 }
 
-/** One strip arrangement: `lines` rows below the main tile, or `lines` columns beside it. */
-function stripOption(count, width, height, gap, header, beside, lines) {
+/** The largest equal 16:9 boxes (plus header) that fit in an area, for the shared screens. */
+function mainBlock(mains, width, height, gap, header) {
+  const options = Array.from({ length: mains }, (_, i) => {
+    const columns = i + 1;
+    const rows = Math.ceil(mains / columns);
+    const tileWidth = fitWidth((width - gap * (columns - 1)) / columns, (height - gap * (rows - 1)) / rows - header);
+    const tileHeight = tileWidth / RATIO + header;
+    return { columns, tileWidth, tileHeight, width: columns * tileWidth + gap * (columns - 1), height: rows * tileHeight + gap * (rows - 1) };
+  });
+  return options.reduce((a, b) => (b.tileWidth > a.tileWidth ? b : a));
+}
+
+const BELOW_IS_NICER = 1.2; // with a shared screen, people go below it unless that costs too much size
+
+/** One strip arrangement: `lines` rows below the main tiles, or `lines` columns beside them. */
+function stripOption(count, width, height, gap, header, beside, lines, mains) {
   const perLine = Math.max(1, Math.ceil(count / lines));
-  const wanted = Math.max(width * 0.2, 100);
+  const wanted = Math.max(width * 0.2, header ? 160 : 100); // beside a shared screen, faces must stay easy to see
   const stripWidth = beside
     ? fitWidth(wanted, (height - gap * (perLine + 1)) / perLine)
     : fitWidth(Math.min(wanted, (width - gap * (perLine + 1)) / perLine), height);
   const stripHeight = stripWidth / RATIO;
   const used = count ? lines * ((beside ? stripWidth : stripHeight) + gap) : 0;
-  const mainWidth = beside
-    ? fitWidth(width - used - gap * 2, height - header - gap * 2)
-    : fitWidth(width - gap * 2, height - header - used - gap * 2);
+  const block = beside
+    ? mainBlock(mains, width - used - gap * 2, height - gap * 2, gap, header)
+    : mainBlock(mains, width - gap * 2, height - used - gap * 2, gap, header);
   // Strip tiles under 90px are hard to read, so avoid them when another option exists.
-  const score = mainWidth * (count && stripWidth < 90 ? 0.6 : 1);
-  return { beside, lines, perLine, stripWidth, stripHeight, used, mainWidth, mainHeight: mainWidth / RATIO + header, score };
+  const score = block.tileWidth * (count && stripWidth < 90 ? 0.6 : 1) * (header && !beside ? BELOW_IS_NICER : 1);
+  return { beside, perLine, stripWidth, stripHeight, used, block, score };
 }
 
 /**
- * One large main tile (shared screen or spotlight) with the others in an equal-sized strip.
+ * Large main tiles (shared screens, or one spotlight) with the others in an equal-sized strip.
  * header: extra height for the label above a shared screen, so the picture itself stays 16:9.
  */
-export function focusLayout(count, width, height, gap, header = 0) {
+export function focusLayout(count, width, height, gap, header = 0, mains = 1) {
   const options = [true, false].flatMap((beside) =>
-    [1, 2].map((lines) => stripOption(count, width, height, gap, header, beside, lines)),
+    [1, 2].map((lines) => stripOption(count, width, height, gap, header, beside, lines, mains)),
   );
   const best = options.reduce((a, b) => (b.score > a.score ? b : a));
-  const { beside, perLine, stripWidth, stripHeight, used, mainWidth, mainHeight } = best;
-  const main = {
-    x: (width - mainWidth - (beside ? used : 0)) / 2,
-    y: (height - mainHeight - (beside ? 0 : used)) / 2,
-    width: mainWidth,
-    height: mainHeight,
-  };
+  const { beside, perLine, stripWidth, stripHeight, used, block } = best;
+  const left = (width - block.width - (beside ? used : 0)) / 2;
+  const top = (height - block.height - (beside ? 0 : used)) / 2;
+  const mainTiles = Array.from({ length: mains }, (_, i) => {
+    const row = Math.floor(i / block.columns);
+    const inRow = Math.min(block.columns, mains - row * block.columns);
+    const indent = ((block.columns - inRow) * (block.tileWidth + gap)) / 2;
+    return {
+      x: left + indent + (i % block.columns) * (block.tileWidth + gap),
+      y: top + row * (block.tileHeight + gap),
+      width: block.tileWidth,
+      height: block.tileHeight,
+    };
+  });
   const strip = Array.from({ length: count }, (_, i) => {
     const line = Math.floor(i / perLine);
     const inLine = Math.min(perLine, count - line * perLine);
     const index = i % perLine;
     const along = (size, tile) => (size - inLine * tile - (inLine - 1) * gap) / 2 + index * (tile + gap);
     return {
-      x: beside ? main.x + mainWidth + gap + line * (stripWidth + gap) : along(width, stripWidth),
-      y: beside ? along(height, stripHeight) : main.y + mainHeight + gap + line * (stripHeight + gap),
+      x: beside ? left + block.width + gap + line * (stripWidth + gap) : along(width, stripWidth),
+      y: beside ? along(height, stripHeight) : top + block.height + gap + line * (stripHeight + gap),
       width: stripWidth,
       height: stripHeight,
     };
   });
-  return { main, strip };
+  return { mains: mainTiles, strip };
 }

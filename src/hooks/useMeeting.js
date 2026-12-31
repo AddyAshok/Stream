@@ -12,24 +12,23 @@ const INITIAL = {
   selfId: "",
   members: [],
   recording: "", // "16:9", "9:16", "both" or nothing
-  presenterId: "", // who is sharing a screen
-  invites: [], // sirf interviewer ke paas
-  requests: [], // sirf interviewer ke paas
+  invites: [], // interviewer only
+  requests: [], // interviewer only
 };
 
 const ACTIONS = [
   "start", "end", "invite", "revoke", "approve", "reject", "setHostMuted", "setRecording",
-  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "setScreen", "replaceTrack", "getDecodedFrames",
+  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "setScreen", "replaceTrack", "getDecodedFrames", "getLinks",
 ];
 
-/** Role ke hisaab se session banata hai aur uski state React ko deta hai. */
+/** Creates the session for the role and gives its state to React. */
 export function useMeeting({ roomId, isHost, token, name, getOutgoingStream, onChat, onToken }) {
   const [state, setState] = useState(INITIAL);
   const [streams, setStreams] = useState({}); // peer id -> MediaStream
-  const [remoteScreen, setRemoteScreen] = useState(null);
+  const [screens, setScreens] = useState({}); // presenter's peer id -> MediaStream
   const session = useRef(null);
 
-  // Handlers har render par badalte hain; ref se session ko hamesha latest milta hai.
+  // Handlers change on every render; through the ref the session always gets the latest.
   const latest = useRef({});
   latest.current = { getOutgoingStream, onChat, onToken };
 
@@ -43,25 +42,25 @@ export function useMeeting({ roomId, isHost, token, name, getOutgoingStream, onC
       handlers: {
         onState: (patch) => setState((old) => ({ ...old, ...patch })),
         onStreams: setStreams,
-        onScreen: setRemoteScreen,
+        onScreens: setScreens,
         onChat: (msg) => latest.current.onChat(msg),
         onToken: (value) => latest.current.onToken(value),
       },
     });
     session.current = current;
 
-    // Tab band ho to doosron ko turant pata chale.
+    // Others notice at once when the tab closes.
     window.addEventListener("pagehide", current.destroy);
     return () => {
       window.removeEventListener("pagehide", current.destroy);
       current.destroy();
     };
-    // token yahan jaan-boojh kar nahi hai: approve hone par session wahi rehta hai.
+    // token is left out on purpose: the session stays the same when a request is approved.
   }, [roomId, isHost, name]);
 
   const actions = useMemo(
     () => Object.fromEntries(ACTIONS.map((key) => [key, (...args) => session.current?.[key]?.(...args)])),
     [],
   );
-  return { ...state, streams, remoteScreen, actions };
+  return { ...state, streams, screens, actions };
 }

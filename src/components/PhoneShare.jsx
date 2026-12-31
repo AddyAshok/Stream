@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { canShareWholeScreen } from "../lib/device.js";
+import { STR } from "../strings.js";
 
 /** Phones: choose what to share. Most phone browsers cannot capture the screen itself. */
 export function PhoneShareDialog({ screen, onClose }) {
@@ -19,14 +20,14 @@ export function PhoneShareDialog({ screen, onClose }) {
   return (
     <dialog ref={ref} className="preview-modal share-dialog" aria-labelledby="share-title" onClose={onClose}>
       <header>
-        <h2 id="share-title">Share with everyone</h2>
-        <button className="btn small" type="button" aria-label="Close" onClick={() => ref.current.close()}>X</button>
+        <h2 id="share-title">{STR.phoneShare.shareWithEveryone}</h2>
+        <button className="btn small" type="button" aria-label={STR.common.close} onClick={() => ref.current.close()}>X</button>
       </header>
-      {canShareWholeScreen() && <button className="btn primary" type="button" onClick={() => { onClose(); screen.start(); }}>Whole screen</button>}
-      <label className="btn primary">Photos or screenshots<input className="sr-only" type="file" accept="image/*" multiple onChange={choose} /></label>
-      <label className="btn primary">Video<input className="sr-only" type="file" accept="video/*" onChange={choose} /></label>
+      {canShareWholeScreen() && <button className="btn primary" type="button" onClick={() => { onClose(); screen.start(); }}>{STR.phoneShare.wholeScreen}</button>}
+      <label className="btn primary">{STR.phoneShare.photosOrScreenshots}<input className="sr-only" type="file" accept="image/*" multiple onChange={choose} /></label>
+      <label className="btn primary">{STR.common.video}<input className="sr-only" type="file" accept="video/*" onChange={choose} /></label>
       {!canShareWholeScreen() && (
-        <p className="hint">This phone's browser does not let websites show the whole screen. To show another app, take a screenshot of it and share it here. For live screen sharing, join from a computer.</p>
+        <p className="hint">{STR.phoneShare.thisPhoneSBrowserDoes}</p>
       )}
     </dialog>
   );
@@ -45,18 +46,18 @@ export function PhoneShareBar({ share, isPlaying, onStop }) {
     share.show(next);
   };
   return (
-    <section className="share-bar" aria-label="You are sharing">
+    <section className="share-bar" aria-label={STR.phoneShare.youAreSharing}>
       <div ref={holder} className="share-picture" />
       <div className="share-buttons">
-        <strong role="status">{share.isVideo ? "Sharing a video" : `Sharing photo ${index + 1} of ${share.count}`}</strong>
-        {share.isVideo && <button className="btn small primary" type="button" onClick={share.toggle}>{isPlaying ? "Pause" : "Play"}</button>}
+        <strong role="status">{share.isVideo ? STR.phoneShare.sharingAVideo : STR.phoneShare.sharingPhotoOf(index + 1, share.count)}</strong>
+        {share.isVideo && <button className="btn small primary" type="button" onClick={share.toggle}>{isPlaying ? STR.common.pause : STR.common.play}</button>}
         {share.count > 1 && !share.isVideo && (
           <>
-            <button className="btn small" type="button" disabled={!index} onClick={() => go(index - 1)}>Back</button>
-            <button className="btn small" type="button" disabled={index === share.count - 1} onClick={() => go(index + 1)}>Next</button>
+            <button className="btn small" type="button" disabled={!index} onClick={() => go(index - 1)}>{STR.phoneShare.back}</button>
+            <button className="btn small" type="button" disabled={index === share.count - 1} onClick={() => go(index + 1)}>{STR.phoneShare.next}</button>
           </>
         )}
-        <button className="btn small danger" type="button" onClick={onStop}>Stop sharing</button>
+        <button className="btn small danger" type="button" onClick={onStop}>{STR.common.stopSharing}</button>
       </div>
     </section>
   );

@@ -38,7 +38,7 @@ export function createCallAudio({ onRunning }) {
   };
   context.addEventListener("statechange", report);
   // Browsers may hold sound back until the first tap or key, and phones pause it during a phone call.
-  const events = ["pointerdown", "keydown", "focus"];
+  const events = ["pointerdown", "click", "keydown", "focus"]; // iPhones accept only "click"
   events.forEach((name) => window.addEventListener(name, wake));
   report();
   wake();

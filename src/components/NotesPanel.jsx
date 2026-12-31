@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { downloadBlob, readStore, writeStore } from "../lib/utils.js";
+import { STR } from "../strings.js";
 
-/** Interviewer ke private notes; sirf is browser ke localStorage mein save hote hain. */
+/** The interviewer's private notes; saved only in this browser's localStorage. */
 export default function NotesPanel({ roomId }) {
   const key = `notes-${roomId}`;
   const [notes, setNotes] = useState(() => readStore(key));
@@ -14,10 +15,10 @@ export default function NotesPanel({ roomId }) {
 
   return (
     <div className="notes">
-      <label htmlFor="notes">Private notes (not visible to candidates)</label>
+      <label htmlFor="notes">{STR.notesPanel.privateNotesNotVisibleTo}</label>
       <textarea id="notes" value={notes} onChange={handleChange} />
       <p className={saved ? "hint" : "notice"} role="status">
-        {saved ? "Notes are saved automatically in this browser." : "Notes are not being saved. Download them before closing."}
+        {saved ? STR.notesPanel.notesAreSavedAutomaticallyIn : STR.notesPanel.notesAreNotBeingSaved}
       </p>
       <button
         className="btn"
@@ -25,7 +26,7 @@ export default function NotesPanel({ roomId }) {
         disabled={!notes.trim()}
         onClick={() => downloadBlob(new Blob([notes], { type: "text/plain;charset=utf-8" }), `notes-${roomId}.txt`)}
       >
-        Download notes (.txt)
+        {STR.notesPanel.downloadNotesTxt}
       </button>
     </div>
   );

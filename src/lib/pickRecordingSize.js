@@ -1,11 +1,11 @@
 import { RECORDING } from "../config.js";
 
 const FULL_HD = [1920, 1080];
-const TEST_FRAMES = 30; // 1 second ka video
-const FAST_ENOUGH_MS = 500; // real-time se 2x tez, taaki call ke liye CPU bache
+const TEST_FRAMES = 30; // 1 second of video
+const FAST_ENOUGH_MS = 500; // 2x faster than real time, which leaves CPU for the call
 const GIVE_UP_MS = 1000;
 
-/** 1080p ke 30 frames encode karke time naapta hai, chalu call ke load ke saath. */
+/** Measures how long encoding 30 frames of 1080p takes, with the load of the running call. */
 async function canEncodeFullHd() {
   const [width, height] = FULL_HD;
   const canvas = new OffscreenCanvas(width, height);

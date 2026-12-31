@@ -1,9 +1,12 @@
 import { useRef } from "react";
+import { useSpeaking } from "../hooks/useSpeaking.js";
 import { useElementSize } from "../hooks/useElementSize.js";
+import { sharersFirst } from "../lib/buildTiles.js";
 import { focusLayout, gridLayout } from "../lib/tileLayout.js";
 import ScreenTile from "./ScreenTile.jsx";
 import StatusOverlay from "./StatusOverlay.jsx";
 import VideoTile from "./VideoTile.jsx";
+import { STR } from "../strings.js";
 
 const GAP = 10;
 const PAIR_SMALLER = 30; // with two people, each frame is this much narrower and shorter than its half
@@ -24,32 +27,42 @@ function gridStyles(tiles, { width, height }) {
   };
 }
 
-/** Main tile + strip, placed by the same maths the recording uses. */
-function focusStyles(tiles, mainId, { width, height }) {
-  const header = tiles.find((t) => t.id === mainId).isScreen ? SCREEN_HEADER : 0;
-  const layout = focusLayout(tiles.length - 1, width, height, GAP, header);
+/** Main tiles + strip, placed by the same maths the recording uses. */
+function focusStyles(tiles, mainIds, { width, height }) {
+  const mains = tiles.filter((t) => mainIds.includes(t.id));
+  const rest = tiles.filter((t) => !mainIds.includes(t.id));
+  const strip = [...rest.filter((t) => t.isScreen), ...sharersFirst(rest.filter((t) => !t.isScreen))];
+  const layout = focusLayout(rest.length, width, height, GAP, mains[0].isScreen ? SCREEN_HEADER : 0, mains.length);
+  const boxFor = (tile) => (mains.includes(tile) ? layout.mains[mains.indexOf(tile)] : layout.strip[strip.indexOf(tile)]);
   const place = ({ x, y, width: w, height: h }) => ({ position: "absolute", left: x, top: y, width: w, height: h });
-  let next = 0;
-  return { container: {}, tiles: tiles.map((t) => place(t.id === mainId ? layout.main : layout.strip[next++])) };
+  return { container: {}, tiles: tiles.map((t) => place(boxFor(t))) };
 }
 
-/** All tiles stay in one container, so changing layout never restarts a video. */
-export default function Stage({ stageRef, captureBox, tiles, mainId, note, overlay, audio, onSpotlight, onHostMute }) {
+/** All tiles stay in one container in the same order, so changing layout never restarts a video. */
+export default function Stage({ stageRef, captureBox, tiles, mainIds, note, isSharing, onStopSharing, overlay, audio, onSpotlight, onHostMute }) {
   const areaRef = useRef(null);
   const size = useElementSize(areaRef);
-  const styles = mainId ? focusStyles(tiles, mainId, size) : gridStyles(tiles, size);
+  const speaking = useSpeaking(tiles);
+  const styles = mainIds.length ? focusStyles(tiles, mainIds, size) : gridStyles(tiles, size);
 
   return (
     <main className={`stage ${captureBox ? "capture" : ""}`} ref={stageRef} style={captureBox}>
       {note && !captureBox && <p className="stage-note" role="status">{note}</p>}
+      {isSharing && !overlay && !captureBox && (
+        <div className="stage-note sharing-note">
+          <span role="status">{STR.stage.youAreSharingYourScreen}</span>
+          {onStopSharing && <button className="btn small danger" type="button" onClick={onStopSharing}>{STR.common.stopSharing}</button>}
+        </div>
+      )}
       <div className="tiles" ref={areaRef} style={styles.container}>
         {tiles.map((tile, i) => {
-          const shared = { tile, style: styles.tiles[i], isMain: tile.id === mainId, audio };
-          if (tile.isScreen) return <ScreenTile key={tile.id} {...shared} />;
+          const shared = { tile, style: styles.tiles[i], isMain: mainIds.includes(tile.id), audio };
+          if (tile.isScreen) return <ScreenTile key={tile.id} {...shared} isCaptured={Boolean(captureBox)} />;
           return (
             <VideoTile
               key={tile.id}
               {...shared}
+              isSpeaking={speaking.includes(tile.id)}
               onSpotlight={tiles.length > 1 ? onSpotlight : null}
               onHostMute={tile.isLocal ? null : onHostMute}
             />

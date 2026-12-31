@@ -1,9 +1,13 @@
 import { ANSWER_TIMEOUT_MS, NO_REPLY_MS, RELAY_AFTER_MS, RELAY_VIDEO, RETRY_MS } from "../config.js";
+import { describeLink } from "./linkStats.js";
 import { logJoin } from "./joinLog.js";
 import { preferVideoCodecs } from "./videoQuality.js";
 
 export const isRelayCall = (call) => call.metadata?.kind === "relay";
-const SCREEN = "screen"; // the shared screen, next to people's ids
+// A source is a person's id, or "screen:" and the id of the person sharing it.
+const SCREEN = "screen:";
+const screenOf = (id) => SCREEN + id;
+const isScreen = (source) => source.startsWith(SCREEN);
 
 /**
  * Some networks do not let two participants connect to each other, although both reach the
@@ -14,7 +18,7 @@ const SCREEN = "screen"; // the shared screen, next to people's ids
 export function createRelaySender({ getPeer }) {
   const wanted = new Map(); // "viewer|source" -> { viewer, seq, source }
   const links = new Map(); // same key -> { call, seq, stream, timer }
-  let now = { members: [], streams: {}, screen: null, presenterId: "" };
+  let now = { members: [], streams: {}, screens: {} };
 
   function drop(key) {
     const link = links.get(key);
@@ -29,7 +33,7 @@ export function createRelaySender({ getPeer }) {
     const params = sender?.getParameters();
     if (!params?.encodings?.length) return;
     const { bitrate, shrink, fps } = RELAY_VIDEO.find((step) => links.size <= step.upTo);
-    Object.assign(params.encodings[0], { maxBitrate: bitrate, scaleResolutionDownBy: call.metadata.source === SCREEN ? 1 : shrink, maxFramerate: fps });
+    Object.assign(params.encodings[0], { maxBitrate: bitrate, scaleResolutionDownBy: isScreen(call.metadata.source) ? 1 : shrink, maxFramerate: fps });
     await sender.setParameters(params).catch((err) => console.warn("Could not set the relay's quality:", err));
   }
 
@@ -73,17 +77,17 @@ export function createRelaySender({ getPeer }) {
   function update() {
     const isHere = (id, seq) => now.members.some((m) => m.id === id && (seq === undefined || m.seq === seq));
     for (const [key, want] of [...wanted]) {
-      const isSourceHere = want.source === SCREEN ? now.presenterId && now.presenterId !== want.viewer : isHere(want.source);
+      const isSourceHere = isScreen(want.source) ? now.members.some((m) => m.screen && screenOf(m.id) === want.source) : isHere(want.source);
       if (!isHere(want.viewer, want.seq) || !isSourceHere) {
         wanted.delete(key);
         drop(key);
         continue;
       }
-      const stream = want.source === SCREEN ? now.screen : now.streams[want.source];
+      const stream = isScreen(want.source) ? now.screens[want.source.slice(SCREEN.length)] : now.streams[want.source];
       const link = links.get(key);
       if (!stream) continue; // comes with the next update
       // A screen may come without sound, so its tracks cannot always be swapped.
-      if (!link || (want.source === SCREEN && link.stream !== stream)) dial(key, want, stream);
+      if (!link || (isScreen(want.source) && link.stream !== stream)) dial(key, want, stream);
       else if (link.stream !== stream) swap(link, stream);
     }
     links.forEach(tune);
@@ -93,14 +97,14 @@ export function createRelaySender({ getPeer }) {
     /** A participant (viewer) asks for, or no longer needs, someone's video and sound. */
     want(viewer, seq, source, isOn) {
       const key = `${viewer}|${source}`;
-      if (isOn && source !== viewer) wanted.set(key, { viewer, seq, source });
+      if (isOn && source !== viewer && source !== screenOf(viewer)) wanted.set(key, { viewer, seq, source });
       else {
         wanted.delete(key);
         drop(key);
       }
       update();
     },
-    /** Patch of { members, streams, screen, presenterId }. */
+    /** Patch of { members, streams, screens }. */
     sync(patch) {
       now = { ...now, ...patch };
       update();
@@ -116,20 +120,19 @@ export function createRelaySender({ getPeer }) {
  * Participant side. Shows the direct connection when there is one; when it takes longer than
  * RELAY_AFTER_MS, asks the interviewer's app and uses that until the direct one works.
  */
-export function createRelayReceiver({ hostId, send, onStreams, onScreen }) {
+export function createRelayReceiver({ hostId, send, onStreams, onScreens }) {
   const helped = new Map(); // source -> { timer, call, stream }
   let direct = {}; // id -> stream, connected ones only
-  let directScreen = null;
-  let shownScreen = null;
+  let directScreens = {}; // presenter id -> stream
   let needed = [];
   let ownSeq;
 
   function publish() {
-    const relayed = [...helped].filter(([id, h]) => id !== SCREEN && h.stream).map(([id, h]) => [id, h.stream]);
-    onStreams({ ...Object.fromEntries(relayed), ...direct });
-    const screen = directScreen || helped.get(SCREEN)?.stream || null;
-    if (screen !== shownScreen) onScreen(screen);
-    shownScreen = screen;
+    const relayed = [...helped].filter(([, h]) => h.stream);
+    const people = relayed.filter(([source]) => !isScreen(source)).map(([id, h]) => [id, h.stream]);
+    const screens = relayed.filter(([source]) => isScreen(source)).map(([source, h]) => [source.slice(SCREEN.length), h.stream]);
+    onStreams({ ...Object.fromEntries(people), ...direct });
+    onScreens({ ...Object.fromEntries(screens), ...directScreens });
   }
 
   function release(source, tellHost) {
@@ -142,7 +145,7 @@ export function createRelayReceiver({ hostId, send, onStreams, onScreen }) {
   }
 
   function update() {
-    const missing = needed.filter((id) => !(id === SCREEN ? directScreen : direct[id]));
+    const missing = needed.filter((id) => !(isScreen(id) ? directScreens[id.slice(SCREEN.length)] : direct[id]));
     [...helped.keys()].forEach((id) => !missing.includes(id) && release(id, true));
     for (const source of missing) {
       if (helped.has(source)) continue;
@@ -162,16 +165,16 @@ export function createRelayReceiver({ hostId, send, onStreams, onScreen }) {
       direct = streams;
       update();
     },
-    setDirectScreen(stream) {
-      directScreen = stream;
+    setDirectScreens(screens) {
+      directScreens = screens;
       update();
     },
-    sync(members, selfId, presenterId) {
+    sync(members, selfId) {
       const self = members.find((m) => m.id === selfId);
       if (self?.seq !== ownSeq) [...helped.keys()].forEach((id) => release(id, false)); // the interviewer's app starts fresh
       ownSeq = self?.seq;
-      needed = self ? members.map((m) => m.id).filter((id) => id !== selfId && id !== hostId) : [];
-      if (needed.includes(presenterId)) needed.push(SCREEN);
+      const others = self ? members.filter((m) => m.id !== selfId && m.id !== hostId) : [];
+      needed = [...others.map((m) => m.id), ...others.filter((m) => m.screen).map((m) => screenOf(m.id))];
       update();
     },
     receive(call) {
@@ -194,10 +197,12 @@ export function createRelayReceiver({ hostId, send, onStreams, onScreen }) {
       });
       call.answer();
     },
+    /** For the debug panel. */
+    links: async () => Object.fromEntries(await Promise.all([...helped].filter(([, h]) => h.stream).map(async ([id, h]) => [id, await describeLink(h.call, "through interviewer")]))),
     close() {
       needed = [];
       direct = {};
-      directScreen = null;
+      directScreens = {};
       update();
     },
   };

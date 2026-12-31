@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import PersonCard from "./PersonCard.jsx";
-import { CameraOffIcon, ExitFullScreenIcon, FullScreenIcon, MicIcon, MicOffIcon, SoundIcon, SoundOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
+import { CameraIcon, CameraOffIcon, ExitFullScreenIcon, FullScreenIcon, MicIcon, MicOffIcon, ShareIcon, SoundIcon, SoundOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
 import { usePlaying } from "../hooks/usePlaying.js";
 import { useFullView } from "../hooks/useFullView.js";
 import { tileLook } from "../lib/tileLook.js";
 import { themeStyle } from "../lib/tileThemes.js";
+import { STR } from "../strings.js";
 
 // Without blur support the phone look quietly becomes "letterbox".
 const CAN_BLUR = Boolean(window.CSS?.supports?.("filter", "blur(1px)"));
@@ -19,19 +20,19 @@ function TileActions({ tile, audio, isMain, isFull, onSpotlight, onHostMute, onF
         <button
           className={`btn small ${hostMuted ? "off" : ""}`}
           type="button"
-          aria-label={`${hostMuted ? "Unmute" : "Mute"} ${name}`}
+          aria-label={`${hostMuted ? STR.common.unmute : STR.common.mute} ${name}`}
           onClick={() => onHostMute(id, !hostMuted)}
         >
           {hostMuted ? <MicOffIcon /> : <MicIcon />}
-          <span>{hostMuted ? "Unmute" : "Mute"}</span>
+          <span>{hostMuted ? STR.common.unmute : STR.common.mute}</span>
         </button>
       )}
       {!tile.isLocal && (
         <button
           className={`btn small icon-only ${isOff ? "off" : ""}`}
           type="button"
-          aria-label={`${isOff ? "Unmute" : "Mute"} ${name}, only for you`}
-          title={isOff ? "Unmute for me" : "Mute for me"}
+          aria-label={STR.common.onlyForYou(isOff ? STR.common.unmute : STR.common.mute, name)}
+          title={isOff ? STR.videoTile.unmuteForMe : STR.videoTile.muteForMe}
           disabled={audio.isSilent || audio.isAllMuted}
           onClick={() => audio.togglePerson(id, name)}
         >
@@ -42,23 +43,29 @@ function TileActions({ tile, audio, isMain, isFull, onSpotlight, onHostMute, onF
         <button
           className={`btn small ${isMain ? "active" : ""}`}
           type="button"
-          aria-label={`${isMain ? "Unspotlight" : "Spotlight"} ${name}`}
+          aria-label={`${isMain ? STR.videoTile.unspotlight : STR.videoTile.spotlight} ${name}`}
           onClick={() => onSpotlight(id)}
         >
           {isMain ? <UnspotlightIcon /> : <SpotlightIcon />}
-          <span>{isMain ? "Unspotlight" : "Spotlight"}</span>
+          <span>{isMain ? STR.videoTile.unspotlight : STR.videoTile.spotlight}</span>
         </button>
       )}
-      <button className="btn small" type="button" aria-label={`${isFull ? "Exit full screen" : "Full screen"} ${name}`} onClick={onFullScreen}>
+      <button className="btn small" type="button" aria-label={`${isFull ? STR.common.exitFullScreen : STR.common.fullScreen} ${name}`} onClick={onFullScreen}>
         {isFull ? <ExitFullScreenIcon /> : <FullScreenIcon />}
-        <span>{isFull ? "Exit full screen" : "Full screen"}</span>
+        <span>{isFull ? STR.common.exitFullScreen : STR.common.fullScreen}</span>
       </button>
     </div>
   );
 }
 
+/** Mic or camera: always shown, with a ring in the person's color while it is on. */
+function DeviceState({ on, name, onIcon: OnIcon, offIcon: OffIcon }) {
+  const label = `${name} ${on ? "on" : "off"}`;
+  return <span className={`device-state ${on ? "on" : "off"}`} role="img" aria-label={label} title={label}>{on ? <OnIcon /> : <OffIcon />}</span>;
+}
+
 /** One person: 16:9 tile with name badge, mic state and actions. */
-export default function VideoTile({ tile, style, isMain, audio, onSpotlight, onHostMute }) {
+export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSpotlight, onHostMute }) {
   const { stream, name, micOn, videoOn, hostMuted, isLocal, mirrored } = tile;
   const tileRef = useRef(null);
   const { isFull, isCovering, toggle } = useFullView(tileRef);
@@ -81,7 +88,8 @@ export default function VideoTile({ tile, style, isMain, audio, onSpotlight, onH
   return (
     <section
       ref={tileRef}
-      className={`tile ${isLocal ? "local" : "remote"} look-${look} ${isMain ? "main" : ""} ${isCovering ? "covering" : ""}`}
+      data-id={tile.id}
+      className={`tile ${isLocal ? "local" : "remote"} look-${look} ${isMain ? "main" : ""} ${micOn || videoOn ? "live" : ""} ${isSpeaking ? "speaking" : ""} ${tile.isSharing ? "sharing" : ""} ${isCovering ? "covering" : ""}`}
       style={{ ...style, ...themeStyle(tile.color) }}
       aria-label={name}
     >
@@ -105,13 +113,15 @@ export default function VideoTile({ tile, style, isMain, audio, onSpotlight, onH
         <PersonCard name={name} isCameraOff={!videoOn} isConnecting={!isLocal && !stream && (videoOn || micOn)} />
       )}
       <TileActions tile={tile} audio={audio} isMain={isMain} isFull={isFull} onSpotlight={onSpotlight} onHostMute={onHostMute} onFullScreen={toggle} />
-      <p className="tile-badge">
-        {!micOn && (
-          <span className="tile-muted"><MicOffIcon /><span>{hostMuted ? "Muted by interviewer" : "Mic off"}</span></span>
-        )}
-        {!videoOn && <span className="tile-muted" role="img" aria-label="Camera off" title="Camera off"><CameraOffIcon /></span>}
-        <span className="tile-name">{name}{isLocal && <span className="tile-you"> (You)</span>}</span>
-      </p>
+      <div className="tile-labels">
+        {tile.isSharing && <p className="tile-sharing"><ShareIcon />{STR.videoTile.screenSharing}</p>}
+        <p className="tile-badge">
+          <DeviceState name={STR.common.mic} on={micOn} onIcon={MicIcon} offIcon={MicOffIcon} />
+          <DeviceState name={STR.common.camera} on={videoOn} onIcon={CameraIcon} offIcon={CameraOffIcon} />
+          {hostMuted && <span className="tile-muted"><span>{STR.common.mutedByInterviewer}</span></span>}
+          <span className="tile-name">{name}{isLocal && <span className="tile-you"> {STR.videoTile.you}</span>}</span>
+        </p>
+      </div>
     </section>
   );
 }

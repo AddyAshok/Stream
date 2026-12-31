@@ -3,20 +3,21 @@ import { MEDIA_CONSTRAINTS } from "../config.js";
 import { createBlankTracks } from "../lib/blankTracks.js";
 import { logJoin } from "../lib/joinLog.js";
 import { createMicProcessor } from "../lib/micProcessor.js";
+import { STR } from "../strings.js";
 
 const MIC_TEXT = {
-  blocked: "Mic blocked. You can listen, and you can allow mic in browser settings to speak.",
-  missing: "No mic found. You can listen. To speak, connect a mic and press the mic button.",
-  busy: "Another app is using the mic. You can listen. To speak, close that app and press the mic button.",
-  unsupported: "This browser cannot use the mic. You can listen. To speak, open the link in Chrome or Safari.",
-  insecure: "The mic needs a secure link. You can listen. To speak, open the link that starts with https://",
+  blocked: STR.useLocalMedia.micBlockedYouCanListen,
+  missing: STR.useLocalMedia.noMicFoundYouCan,
+  busy: STR.useLocalMedia.anotherAppIsUsingThe,
+  unsupported: STR.useLocalMedia.thisBrowserCannotUseThe,
+  insecure: STR.useLocalMedia.theMicNeedsASecure,
 };
 const CAMERA_TEXT = {
-  blocked: "Camera is blocked.",
-  missing: "No camera found.",
-  busy: "Another app is using the camera.",
-  unsupported: "This browser cannot use the camera.",
-  insecure: "The camera needs a link that starts with https://",
+  blocked: STR.useLocalMedia.cameraIsBlocked,
+  missing: STR.useLocalMedia.noCameraFound,
+  busy: STR.useLocalMedia.anotherAppIsUsingThe2,
+  unsupported: STR.useLocalMedia.thisBrowserCannotUseThe2,
+  insecure: STR.useLocalMedia.theCameraNeedsALink,
 };
 
 function problemOf(err) {
@@ -32,21 +33,21 @@ export function mediaMessage({ mic, cam }, isJoined) {
   if (mic && cam) return `${CAMERA_TEXT[cam]} ${MIC_TEXT[mic]}`;
   if (mic) return MIC_TEXT[mic];
   if (!cam) return "";
-  return `${CAMERA_TEXT[cam]} ${isJoined ? "You can continue with mic only." : "Joining with mic only."}`;
+  return `${CAMERA_TEXT[cam]} ${isJoined ? STR.useLocalMedia.youCanContinueWithMic : STR.useLocalMedia.joiningWithMicOnly}`;
 }
 
 /**
- * My mic and camera. Nothing is requested until start(), toggleMic() or toggleCam(), and a refusal
+ * My mic and camera. Nothing is requested until toggleMic(), toggleCam() or a participant's start(), and a refusal
  * never stops the meeting: silence and a black picture are sent instead.
- * A participant starts with both off; the interviewer with both on.
+ * Everyone starts with both off, the interviewer too.
  */
-export function useLocalMedia({ isHost }) {
+export function useLocalMedia() {
   const [tracks, setTracks] = useState({ mic: null, cam: null });
   const [cleanMic, setCleanMic] = useState(null); // the mic after voice clean-up
   const [blank, setBlank] = useState(null); // set once we are ready to join
   const [problems, setProblems] = useState({}); // { mic, cam } -> why it is not available
-  const [micWanted, setMicWanted] = useState(isHost);
-  const [camWanted, setCamWanted] = useState(isHost);
+  const [micWanted, setMicWanted] = useState(false);
+  const [camWanted, setCamWanted] = useState(false);
   const [hostMuted, setHostMuted] = useState(false);
   const session = useRef({ run: 0, pending: {}, tracks: [], blank: null });
 
@@ -57,40 +58,36 @@ export function useLocalMedia({ isHost }) {
   const audioTrack = blank && (cleanMic || mic || blank.audio);
   const videoTrack = blank && (cam || blank.video);
 
-  /** kinds: ["mic"], ["cam"] or both in one question. Resolves to true when allowed. */
-  async function ask(kinds) {
+  /** kind: "mic" or "cam". Resolves to true when allowed. */
+  async function ask(kind) {
     const { run } = session.current;
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("getUserMedia is missing");
       const media = await navigator.mediaDevices.getUserMedia({
-        audio: kinds.includes("mic") && MEDIA_CONSTRAINTS.audio,
-        video: kinds.includes("cam") && MEDIA_CONSTRAINTS.video,
+        audio: kind === "mic" && MEDIA_CONSTRAINTS.audio,
+        video: kind === "cam" && MEDIA_CONSTRAINTS.video,
       });
       if (run !== session.current.run) {
         media.getTracks().forEach((t) => t.stop());
         return false;
       }
-      const found = {};
-      for (const track of media.getTracks()) {
-        const kind = track.kind === "audio" ? "mic" : "cam";
-        track.enabled = false; // switched on below, only if wanted
-        found[kind] = track;
-        session.current.tracks.push(track);
-        // Unplugged, or permission taken back in the browser.
-        track.addEventListener("ended", () => {
-          logJoin("permission", `${kind} stopped by the device or browser`);
-          setTracks((old) => (old[kind] === track ? { ...old, [kind]: null } : old));
-        });
-      }
-      setTracks((old) => ({ ...old, ...found }));
-      setProblems((old) => ({ ...old, ...Object.fromEntries(kinds.map((k) => [k, ""])) }));
-      logJoin("permission", `${kinds.join(" and ")} allowed`);
+      const [track] = media.getTracks();
+      track.enabled = false; // switched on below, only if wanted
+      session.current.tracks.push(track);
+      // Unplugged, or permission taken back in the browser.
+      track.addEventListener("ended", () => {
+        logJoin("permission", `${kind} stopped by the device or browser`);
+        setTracks((old) => (old[kind] === track ? { ...old, [kind]: null } : old));
+      });
+      setTracks((old) => ({ ...old, [kind]: track }));
+      setProblems((old) => ({ ...old, [kind]: "" }));
+      logJoin("permission", `${kind} allowed`);
       return true;
     } catch (err) {
       if (run !== session.current.run) return false;
       const problem = problemOf(err);
-      logJoin("permission", `${kinds.join(" and ")}: ${problem} (${err.name}: ${err.message})`);
-      if (kinds.length === 1) setProblems((old) => ({ ...old, [kinds[0]]: problem }));
+      logJoin("permission", `${kind}: ${problem} (${err.name}: ${err.message})`);
+      setProblems((old) => ({ ...old, [kind]: problem }));
       return false;
     }
   }
@@ -98,7 +95,7 @@ export function useLocalMedia({ isHost }) {
   /** The browser asks one question at a time, so a second press waits for the same answer. */
   function askOnce(kind) {
     const { pending } = session.current;
-    pending[kind] ??= ask([kind]).finally(() => delete pending[kind]);
+    pending[kind] ??= ask(kind).finally(() => delete pending[kind]);
     return pending[kind];
   }
 
@@ -116,8 +113,8 @@ export function useLocalMedia({ isHost }) {
     setTracks({ mic: null, cam: null });
     setBlank(null);
     setProblems({});
-    setMicWanted(isHost);
-    setCamWanted(isHost);
+    setMicWanted(false);
+    setCamWanted(false);
   }
 
   useEffect(() => (mic ? createMicProcessor(mic, setCleanMic) : undefined), [mic]);
@@ -139,16 +136,13 @@ export function useLocalMedia({ isHost }) {
     camOn,
     hostMuted,
     setHostMuted,
-    /** Asks for what is needed to join. Ends after the answer, whatever it is. */
+    /** A participant pressed Join: asks for the mic, which stays off. Ends after the answer, whatever it is. */
     async start() {
       const { run } = session.current;
-      if (isHost && !(await ask(["mic", "cam"]))) {
-        await askOnce("mic");
-        await askOnce("cam");
-      } else if (!isHost && !mic) await askOnce("mic");
+      if (!mic) await askOnce("mic");
       if (run === session.current.run) ready();
     },
-    /** Join now, without waiting for the browser's question. */
+    /** Ready without any question: the interviewer, or a participant who did not wait for the answer. */
     skip: ready,
     stop,
     async toggleMic() {

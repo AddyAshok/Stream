@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveProject } from "./engine/db.js";
+import { STR } from "../strings.js";
 
 const STEPS = 100;
 const SAVE_AFTER = 2000;
@@ -35,7 +36,7 @@ export function useProject(initial, onError) {
       setSaveState(latest.current === now ? "saved" : "unsaved");
     } catch (err) {
       setSaveState("failed");
-      onError(`The project could not be saved: ${err.message}`);
+      onError(STR.useProject.theProjectCouldNotBe(err.message));
     }
   }, [onError]);
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import AudioMenu from "./AudioMenu.jsx";
 import CallEnded from "./CallEnded.jsx";
 import CaptureBar from "./CaptureBar.jsx";
+import DebugPanel, { useDebugPanel } from "./DebugPanel.jsx";
 import Controls from "./Controls.jsx";
 import HintBar from "./HintBar.jsx";
 import InviteBar from "./InviteBar.jsx";
@@ -21,6 +22,7 @@ import { useKeepPlaying } from "../hooks/useKeepPlaying.js";
 import { useLandscape } from "../hooks/useLandscape.js";
 import { useLeaveWarning } from "../hooks/useLeaveWarning.js";
 import { mediaMessage } from "../hooks/useLocalMedia.js";
+import { useMemberLog } from "../hooks/useMemberLog.js";
 import { useMeeting } from "../hooks/useMeeting.js";
 import { usePhoneFit } from "../hooks/usePhoneFit.js";
 import { useRecorder } from "../hooks/useRecorder.js";
@@ -30,11 +32,12 @@ import { useSpotlight } from "../hooks/useSpotlight.js";
 import { useStudio } from "../hooks/useStudio.js";
 import { useStageHeight } from "../hooks/useStageHeight.js";
 import { useViewMode } from "../hooks/useViewMode.js";
-import { buildPlaceholders, buildScreenTile, buildTiles } from "../lib/buildTiles.js";
-import { canCaptureScreen, deviceType } from "../lib/device.js";
+import { buildPlaceholders, buildScreenTiles, buildTiles } from "../lib/buildTiles.js";
+import { canShareWholeScreen, deviceType } from "../lib/device.js";
 import { inviteLink } from "../lib/utils.js";
+import { STR } from "../strings.js";
 
-/** Top bar ka status. "outside" = meeting chal rahi ho sakti hai, par ye user andar nahi hai. */
+/** Status in the top bar. "outside" = the meeting may be running, but this user is not in it. */
 function pillStatus({ isHost, phase, reason, status }) {
   if (phase === "connecting") return "connecting";
   if (phase === "closed") return ["ended", "left", "lost"].includes(reason) ? "ended" : "outside";
@@ -42,21 +45,21 @@ function pillStatus({ isHost, phase, reason, status }) {
   return isHost || phase !== "offline" ? status : "waiting";
 }
 
-function stageNote({ isHost, phase, status, isSharing, problem }) {
+function stageNote({ isHost, phase, status, problem }) {
   if (isHost && phase === "connecting" && problem) {
     return problem === "unavailable-id"
-      ? "This room is still open in another tab, or was just refreshed. Close other tabs with it; trying again..."
-      : "Could not reach the connection server. Check your internet; trying again...";
+      ? STR.roomScreen.thisRoomIsStillOpen
+      : STR.roomScreen.couldNotReachTheConnection;
   }
-  if (phase === "reconnecting") return "Connection lost. Reconnecting...";
-  if (isHost && status === "waiting") return "The meeting has not started yet. Invite participants, then press Start Meeting.";
+  if (phase === "reconnecting") return STR.roomScreen.connectionLostReconnecting;
+  if (isHost && status === "waiting") return STR.roomScreen.theMeetingHasNotStarted;
   if (!isHost && phase === "lobby") {
-    return status === "ongoing" ? "Joining the meeting..." : "The host has not started the interview yet. You will join automatically when the host starts.";
+    return status === "ongoing" ? STR.roomScreen.joiningTheMeeting : STR.roomScreen.theHostHasNotStarted;
   }
-  return isSharing ? "You are sharing your screen" : "";
+  return "";
 }
 
-/** Hooks ko jodta hai aur layout banata hai; asli kaam hooks aur chhote components mein hai. */
+/** Connects the hooks and builds the layout; the real work is in the hooks and small components. */
 export default function RoomScreen({ roomId, isHost, token, name, media, onToken, onRejoin }) {
   const [messages, setMessages] = useState([]);
   const [notice, setNotice] = useState("");
@@ -81,29 +84,30 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
     onToken,
   });
   const { actions, phase, status } = meeting;
+  useMemberLog(meeting);
+  const [isDebugOpen, closeDebug] = useDebugPanel();
   const isInside = ["lobby", "joined", "reconnecting"].includes(phase);
   const isEnded = phase === "closed" || status === "ended";
   const isActive = isHost ? !isEnded : isInside; // allowed to be here
   const isLive = isInside && status === "ongoing" && meeting.members.length > 0;
 
-  // A participant answered the permission question in Lobby.jsx, before connecting.
   const isHostMuted = Boolean(meeting.members.find((m) => m.id === meeting.selfId)?.hostMuted);
   useEffect(() => media.setHostMuted(isHostMuted), [isHostMuted]);
   useEffect(() => {
     if (isEnded) media.stop();
-    else if (isHost) media.start();
+    else if (isHost) media.skip(); // no permission question until a button is pressed; participants come from Lobby.jsx
   }, [isEnded, isHost]);
   const mediaText = mediaMessage(media.problems, true);
   useEffect(() => {
     if (mediaText) setNotice(mediaText);
   }, [media.problems, mediaText]);
-  const canShare = isLive && Boolean(media.stream) && !meeting.presenterId;
+  const canShare = isLive && Boolean(media.stream);
   const [isShareOpen, setIsShareOpen] = useState(false); // phones: what to share
   const screen = useScreenShare({ canShare, onError: setNotice });
-  const spotlight = useSpotlight(roomId, meeting.presenterId);
+  const spotlight = useSpotlight(roomId, meeting.members.map((m) => m.screen).filter(Boolean).join());
 
   const people = buildTiles({ meeting, isHost, name, media, fit, landscape });
-  const screenTile = buildScreenTile({ meeting, localScreen: screen.screenStream });
+  const screenTiles = buildScreenTiles({ meeting, localScreen: screen.screenStream });
   const hasSpotlight = people.length > 1 && people.some((t) => t.id === spotlight.spotlightId);
 
   // The reel always includes the screen, and ignores my spotlight unless I ask for it.
@@ -111,13 +115,13 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
   const [isRecording, setIsRecording] = useState(false);
   const studio = useStudio({
     people,
-    screenTile,
+    screenTiles,
     largeId: recordOptions.followSpotlight && hasSpotlight ? spotlight.spotlightId : "",
     spotlightId: hasSpotlight ? spotlight.spotlightId : "",
     isReady: isHost && isLive,
     isActive: isPreviewOpen || isRecording,
   });
-  const heard = screenTile ? [screenTile, ...people] : people;
+  const heard = [...screenTiles, ...people];
   const audio = useCallAudio({ tiles: heard, isActive, onError: setNotice });
   const [isAudioOpen, setIsAudioOpen] = useState(false);
   const audioButtonRef = useRef(null);
@@ -135,7 +139,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
       setIsRecording(Boolean(kind));
       actions.setRecording(kind);
     },
-    onSlow: () => setNotice("Recording slow ho sakti hai. Ek format band karein."),
+    onSlow: () => setNotice(STR.roomScreen.theRecordingMayBeSlow),
     onError: setNotice,
   });
   const { capture } = recorder;
@@ -145,17 +149,14 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
   useKeepPlaying(roomRef, recorder.recording);
   const slowNames = useSlowVideos({ people, getDecodedFrames: actions.getDecodedFrames, enabled: isHost && isLive });
 
-  // The presenter does not see their own screen, which could mirror itself endlessly. The 16:9
-  // recording films this page, so there it has to be visible.
-  const tiles = screenTile && (!screenTile.isLocal || isCapturing) ? [screenTile, ...people] : people;
-  const mainId = hasSpotlight ? spotlight.spotlightId : tiles.find((t) => t.isScreen)?.id;
+  const mainIds = hasSpotlight ? [spotlight.spotlightId] : screenTiles.map((t) => t.id);
   const seconds = useCallTimer(meeting.startedAt, isLive);
   useLeaveWarning(isLive || recorder.recording);
 
-  // Apne mic/camera ki haalat interviewer ko bhejo; wahan se sabko milti hai.
+  // Send my mic and camera state to the interviewer, who passes it on to everyone.
   const isReady = Boolean(media.stream);
   useEffect(() => {
-    actions.setMedia({ ready: isReady, mic: media.micOn, video: media.camOn, screen: Boolean(screen.screenStream) });
+    actions.setMedia({ ready: isReady, mic: media.micOn, video: media.camOn, screen: screen.screenStream?.getVideoTracks()[0].id || "" });
   }, [actions, isReady, media.micOn, media.camOn, screen.screenStream]);
   useEffect(() => {
     actions.setFit(fit);
@@ -173,15 +174,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
     actions.setScreen(screen.screenStream);
   }, [actions, screen.screenStream]);
 
-  // Two people pressed Share at once: the interviewer's session picked the other one.
-  const lostShare = Boolean(screen.screenStream && screenTile && !screenTile.isLocal);
-  useEffect(() => {
-    if (!lostShare) return;
-    screen.stop();
-    setNotice(`${screenTile.name} is already sharing. You can share when they stop.`);
-  }, [lostShare]);
-
-  // Meeting khatam ya chhodi: recording save karo, screen share band karo, UI wapas lao.
+  // The meeting ended or I left: save the recording, stop sharing, bring the UI back.
   useEffect(() => {
     if (isActive) return;
     recorder.stopAll();
@@ -200,9 +193,9 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
     const link = inviteLink(roomId, invite.token);
     try {
       await navigator.clipboard.writeText(link);
-      setNotice(`Invite link for ${invite.name} copied. Send it only to them.`);
+      setNotice(STR.roomScreen.inviteLinkForCopiedSend(invite.name));
     } catch {
-      setNotice(`Could not copy the link. Send this link to ${invite.name}: ${link}`);
+      setNotice(STR.roomScreen.couldNotCopyTheLink(invite.name, link));
     }
   }
 
@@ -211,7 +204,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
   const showCallEnded = isHost && status === "ended";
 
   return (
-    <div className={`room ${view.focus ? "focus" : ""} ${isCapturing ? "capturing" : ""}`} ref={roomRef}>
+    <div className={`room ${view.focus ? "focus" : ""} ${isCapturing ? "capturing" : ""} ${view.toolbarIdle && !isCapturing ? "ui-hidden" : ""}`} ref={roomRef}>
       <TopBar
         isHost={isHost}
         status={pillStatus({ isHost, phase, reason: meeting.reason, status })}
@@ -220,19 +213,19 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
         isRecording={meeting.recording}
       />
       {deviceType() === "mobile" && !landscape && (
-        <HintBar storageKey="rotate-hint-closed">Phone ko sideways karein for best view.</HintBar>
+        <HintBar storageKey="rotate-hint-closed">{STR.roomScreen.rotateYourPhoneForThe}</HintBar>
       )}
-      {isLive && !canCaptureScreen() && deviceType() !== "mobile" && (
-        <HintBar storageKey="share-hint-closed">Is browser par screen share support nahi hai. Chrome ya Edge desktop par try karein.</HintBar>
+      {isLive && !canShareWholeScreen() && deviceType() !== "mobile" && (
+        <HintBar storageKey="share-hint-closed">{STR.roomScreen.thisBrowserDoesNotSupport}</HintBar>
       )}
       {isHost && !isEnded && <InviteBar onInvite={actions.invite} onCopy={copyInvite} />}
       {capture && <CaptureBar capture={capture} recorder={recorder} isHidden={!capture.isClean && view.toolbarIdle} />}
-      {slowNames.map((slowName) => <p key={slowName} className="banner slow-video" role="status">{slowName} ki video slow hai.</p>)}
+      {slowNames.map((slowName) => <p key={slowName} className="banner slow-video" role="status">{STR.roomScreen.theVideoOf} {slowName} {STR.roomScreen.isSlow}</p>)}
       <RequestBar requests={meeting.requests} onApprove={actions.approve} onReject={actions.reject} />
-      {!isHost && meeting.recording && <p className="banner" role="alert">This interview is being recorded</p>}
+      {!isHost && meeting.recording && <p className="banner" role="alert">{STR.roomScreen.thisInterviewIsBeingRecorded}</p>}
       {notice && (
         <p className="banner notice-bar" role="alert">
-          <span>{notice}</span> <button className="btn small" type="button" onClick={() => setNotice("")}>OK</button>
+          <span>{notice}</span> <button className="btn small" type="button" onClick={() => setNotice("")}>{STR.common.ok}</button>
         </p>
       )}
       {screen.fileShare && <PhoneShareBar share={screen.fileShare} isPlaying={screen.isPlaying} onStop={screen.stop} />}
@@ -240,9 +233,11 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
         <Stage
           stageRef={stageRef}
           captureBox={captureBox}
-          tiles={tiles}
-          mainId={mainId}
-          note={overlay ? "" : stageNote({ isHost, phase, status, isSharing: screenTile?.isLocal, problem: meeting.problem })}
+          tiles={heard}
+          mainIds={mainIds}
+          note={overlay ? "" : stageNote({ isHost, phase, status, problem: meeting.problem })}
+          isSharing={Boolean(screen.screenStream)}
+          onStopSharing={screen.fileShare ? null : screen.stop}
           overlay={showCallEnded ? null : overlay}
           audio={audio}
           onSpotlight={spotlight.toggle}
@@ -276,7 +271,9 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
       </div>
       {showCallEnded && <CallEnded roomId={roomId} isRecorderBusy={recorder.recording} />}
       <p className="sr-only" aria-live="polite">{audio.message}</p>
-      <Controls audio={audio} audioButtonRef={audioButtonRef} isAudioOpen={isAudioOpen} onAudio={() => setIsAudioOpen((open) => !open)} isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} landscape={landscape} fit={fit} onFit={setFit} onPreview={() => setIsPreviewOpen(true)} onPhoneShare={() => setIsShareOpen(true)} />
+      {audio.needsTap && !isCapturing && <button className="btn primary enable-audio" type="button">{STR.roomScreen.tapToEnableAudio}</button>}
+      {isDebugOpen && !isCapturing && <DebugPanel meeting={meeting} audio={audio} onClose={closeDebug} />}
+      <Controls audio={audio} audioButtonRef={audioButtonRef} isAudioOpen={isAudioOpen} onAudio={() => setIsAudioOpen((open) => !open)} isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} color={people.find((t) => t.isLocal)?.color} landscape={landscape} fit={fit} onFit={setFit} onPreview={() => setIsPreviewOpen(true)} onPhoneShare={() => setIsShareOpen(true)} />
       {isAudioOpen && isActive && !isCapturing && <AudioMenu audio={audio} anchorRef={audioButtonRef} onClose={() => setIsAudioOpen(false)} />}
       {isShareOpen && canShare && <PhoneShareDialog screen={screen} onClose={() => setIsShareOpen(false)} />}
       {isPreviewOpen && (

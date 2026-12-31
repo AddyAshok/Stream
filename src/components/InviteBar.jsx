@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { STR } from "../strings.js";
 
-/** Interviewer yahan se naam likh kar invite karta hai; har invite ka apna link copy hota hai. */
+/** The interviewer types a name here to invite someone; every invite has its own link to copy. */
 export default function InviteBar({ onInvite, onCopy }) {
   const [name, setName] = useState("");
 
@@ -13,16 +14,16 @@ export default function InviteBar({ onInvite, onCopy }) {
 
   return (
     <form className="invite" onSubmit={handleSubmit}>
-      <label htmlFor="invite-name">Invite participant</label>
+      <label htmlFor="invite-name">{STR.inviteBar.inviteParticipant}</label>
       <input
         id="invite-name"
         value={name}
         onChange={(e) => setName(e.target.value)}
-        placeholder="Participant's name"
+        placeholder={STR.inviteBar.participantSName}
         maxLength={60}
         autoComplete="off"
       />
-      <button className="btn" type="submit" disabled={!name.trim()}>Copy invite link</button>
+      <button className="btn" type="submit" disabled={!name.trim()}>{STR.inviteBar.copyInviteLink}</button>
     </form>
   );
 }

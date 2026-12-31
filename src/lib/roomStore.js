@@ -1,15 +1,15 @@
 import { readStore, writeStore } from "./utils.js";
 
 /**
- * Interviewer ke browser mein room ka record: status, start time aur invites.
- * Isse interviewer ke refresh karne par meeting aur invites bache rehte hain.
+ * The room's record in the interviewer's browser: status, start time and invites.
+ * With it, the meeting and the invites survive a refresh by the interviewer.
  */
 export function loadRoom(roomId) {
   try {
     const room = JSON.parse(readStore(`room-${roomId}`));
     if (Array.isArray(room?.invites)) return room;
   } catch {
-    // Naya room ya kharab data: khaali se shuru karo.
+    // New room or damaged data: start empty.
   }
   return { status: "waiting", startedAt: null, invites: [] };
 }

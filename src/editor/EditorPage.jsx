@@ -19,12 +19,13 @@ import { createWorkerClient } from "./engine/workerClient.js";
 import { dropOldRecordings, roomRecordings } from "./recordings.js";
 import { useMedia } from "./useMedia.js";
 import { useProject } from "./useProject.js";
+import { STR } from "../strings.js";
 
 const MAX_MASK_SECONDS = 300;
 const SHORTCUTS = [
-  ["Space or K", "Play or pause"], ["Left / Right", "One frame back or forward (with Shift: 1 second)"], ["S", "Split the selected clip at the playhead"],
-  ["Delete", "Delete the clip"], ["Shift + Delete", "Delete the clip and close the gap"], ["Ctrl/Cmd + D", "Duplicate"], ["Ctrl/Cmd + Z", "Undo"],
-  ["Ctrl/Cmd + Shift + Z", "Redo"], ["+ / -", "Zoom the timeline"], ["Home / End", "Go to the start or end"],
+  [STR.editorPage.spaceOrK, STR.editorPage.playOrPause], [STR.editorPage.leftRight, STR.editorPage.oneFrameBackOrForward], ["S", STR.editorPage.splitTheSelectedClipAt],
+  ["Delete", STR.editorPage.deleteTheClip], [STR.editorPage.shiftDelete, STR.editorPage.deleteTheClipAndClose], [STR.editorPage.ctrlCmdD, STR.editorPage.duplicate], [STR.editorPage.ctrlCmdZ, STR.editorPage.undo],
+  [STR.editorPage.ctrlCmdShiftZ, STR.editorPage.redo], ["+ / -", STR.editorPage.zoomTheTimeline], [STR.editorPage.homeEnd, STR.editorPage.goToTheStartOr],
 ];
 
 function Editor({ initial }) {
@@ -76,7 +77,7 @@ function Editor({ initial }) {
     for (const file of files) {
       const m = await library.add(file);
       if (!m || m.kind === "lut") continue;
-      if (wanted && !wanted.includes(m.kind)) showError(`${m.name} is ${m.kind === "image" ? "an image" : m.kind === "audio" ? "a sound" : "a video"}. It is in the Media list, not on the timeline.`);
+      if (wanted && !wanted.includes(m.kind)) showError(STR.editorPage.isItIsInThe(m.name, m.kind === "image" ? STR.editorPage.anImage : m.kind === "audio" ? STR.editorPage.aSound : STR.editorPage.aVideo));
       else place(m);
     }
   }
@@ -110,7 +111,7 @@ function Editor({ initial }) {
         if (ok) edit((p) => ({ ...p, fromRoom: "" }));
         await dropOldRecordings();
       } catch (err) {
-        showError(`The project could not be opened completely: ${err.message}`);
+        showError(STR.editorPage.theProjectCouldNotBe(err.message));
       }
     })();
   }, []);
@@ -129,33 +130,33 @@ function Editor({ initial }) {
     }
   }
 
-  const makeCaptions = ({ style, perCaption, model, language }) => runTask("Making captions", async (options) => {
+  const makeCaptions = ({ style, perCaption, model, language }) => runTask(STR.editorPage.makingCaptions, async (options) => {
     const words = await recogniseSpeech({ client: clients[1], project: soundOnly(project), model, language, ...options });
-    if (!words.length) throw new Error("no speech was found in this video.");
+    if (!words.length) throw new Error(STR.editorPage.noSpeechWasFoundIn);
     const items = toCaptions(words, style, perCaption);
     edit((p) => items.reduce(addItem, { ...p, items: p.items.filter((i) => !i.isCaption) }));
-    setNotice(`${items.length} captions added. Please check the text.`);
+    setNotice(STR.editorPage.captionsAddedPleaseCheckThe(items.length));
   });
 
   const partOf = (item) => {
     const length = sourceLength(item);
     return { blob: media.find((m) => m.id === item.mediaId).blob, from: Math.max(0, item.in - 0.5), to: item.in + length + 0.5 };
   };
-  const trackFace = (item) => runTask("Finding the face", async (options) => {
+  const trackFace = (item) => runTask(STR.editorPage.findingTheFace, async (options) => {
     const { trackFace: find } = await import("./engine/vision.js");
     const faceTrack = await find({ ...partOf(item), ...options });
     edit((p) => patchItem(p, item.id, { faceTrack, fit: "cover" }));
   });
   const cutOut = (item) => {
-    if (sourceLength(item) > MAX_MASK_SECONDS) return setNotice("Split this clip first: this works on up to 5 minutes at a time.");
-    return runTask("Finding the person", async (options) => {
+    if (sourceLength(item) > MAX_MASK_SECONDS) return setNotice(STR.editorPage.splitThisClipFirstThis);
+    return runTask(STR.editorPage.findingThePerson, async (options) => {
       const { cutOutPerson } = await import("./engine/vision.js");
       const mask = await cutOutPerson({ ...partOf(item), ...options });
-      const record = await library.add(null, { name: "Person outline", kind: "mask", mask });
+      const record = await library.add(null, { name: STR.editorPage.personOutline, kind: "mask", mask });
       if (record) edit((p) => patchItem(p, item.id, { backdrop: { ...itemById(p, item.id).backdrop, mode: "blur", maskId: record.id } }));
     });
   };
-  const addMusic = (track) => runTask(`Making "${track.name}"`, async () => {
+  const addMusic = (track) => runTask(STR.editorPage.making(track.name), async () => {
     const existing = media.find((m) => m.name === `${track.name}.wav`);
     const m = existing || (await library.add(await makeMusic(track), { name: `${track.name}.wav`, kind: "audio" }));
     if (!m) return;
@@ -168,7 +169,7 @@ function Editor({ initial }) {
     split: () => {
       const under = selected && time > selected.start && time < itemEnd(selected) ? selected : itemsOn(project, project.tracks.find((t) => t.kind === "video")?.id).find((i) => time > i.start && time < itemEnd(i));
       if (under) edit((p) => splitItem(p, under.id, time));
-      else setNotice("Move the playhead over a clip to split it.");
+      else setNotice(STR.editorPage.moveThePlayheadOverA);
     },
     remove: () => selected && edit((p) => removeItem(p, selected.id)),
     ripple: () => selected && edit((p) => rippleDelete(p, selected.id)),
@@ -233,59 +234,59 @@ function Editor({ initial }) {
   return (
     <div className="editor">
       <header className="editor-top">
-        <a className="btn small" href="?edit=list" onClick={async (e) => { e.preventDefault(); await save(); window.location.assign("?edit=list"); }}>← Projects</a>
-        <input className="project-name" aria-label="Project name" value={project.name} onChange={(e) => edit((p) => ({ ...p, name: e.target.value }), "name")} />
-        <div className="mode-switch" role="group" aria-label="Edit for">
+        <a className="btn small" href="?edit=list" onClick={async (e) => { e.preventDefault(); await save(); window.location.assign("?edit=list"); }}>{STR.editorPage.projects}</a>
+        <input className="project-name" aria-label={STR.editorPage.projectName} value={project.name} onChange={(e) => edit((p) => ({ ...p, name: e.target.value }), "name")} />
+        <div className="mode-switch" role="group" aria-label={STR.editorPage.editFor}>
           {Object.entries(MODES).map(([id, name]) => <button key={id} type="button" aria-pressed={project.mode === id} onClick={() => edit((p) => ({ ...p, mode: id }))}>{name}</button>)}
         </div>
-        <select aria-label="Format" value={project.formats[project.mode]} onChange={(e) => setFormat(e.target.value)}>{formats.map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}</select>
-        {format.fpsOptions.length > 1 && <select aria-label="Frames per second" value={fps} onChange={(e) => edit((p) => ({ ...p, fps: { ...p.fps, [p.mode]: Number(e.target.value) } }))}>{format.fpsOptions.map((f) => <option key={f} value={f}>{f} fps</option>)}</select>}
-        {format.canUse4K && <select aria-label="Resolution" value={project.use4K ? "4k" : "1080"} onChange={(e) => edit((p) => ({ ...p, use4K: e.target.value === "4k" }))}><option value="1080">1080p</option><option value="4k">4K</option></select>}
-        <span className="save-state" role="status">{{ saved: "Saved", saving: "Saving...", unsaved: "Not saved yet", failed: "Not saved" }[saveState]}</span>
+        <select aria-label={STR.editorPage.format} value={project.formats[project.mode]} onChange={(e) => setFormat(e.target.value)}>{formats.map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}</select>
+        {format.fpsOptions.length > 1 && <select aria-label={STR.editorPage.framesPerSecond} value={fps} onChange={(e) => edit((p) => ({ ...p, fps: { ...p.fps, [p.mode]: Number(e.target.value) } }))}>{format.fpsOptions.map((f) => <option key={f} value={f}>{f} {STR.editorPage.fps}</option>)}</select>}
+        {format.canUse4K && <select aria-label={STR.editorPage.resolution} value={project.use4K ? "4k" : "1080"} onChange={(e) => edit((p) => ({ ...p, use4K: e.target.value === "4k" }))}><option value="1080">1080p</option><option value="4k">4K</option></select>}
+        <span className="save-state" role="status">{{ saved: STR.editorPage.saved, saving: STR.editorPage.saving, unsaved: STR.editorPage.notSavedYet, failed: STR.editorPage.notSaved }[saveState]}</span>
         <span className="top-end">
-          <button className="btn small" type="button" onClick={() => open("keys")}>Shortcuts</button>
-          <button className="btn small" type="button" disabled={!project.items.length} onClick={() => open("thumbnail")}>{project.mode === "youtube" ? "Thumbnail" : "Cover image"}</button>
-          <button className="btn small primary" type="button" disabled={!project.items.length || jobs.length > 0} onClick={() => open("export")}>Export</button>
+          <button className="btn small" type="button" onClick={() => open("keys")}>{STR.editorPage.shortcuts}</button>
+          <button className="btn small" type="button" disabled={!project.items.length} onClick={() => open("thumbnail")}>{project.mode === "youtube" ? STR.common.thumbnail : STR.common.coverImage}</button>
+          <button className="btn small primary" type="button" disabled={!project.items.length || jobs.length > 0} onClick={() => open("export")}>{STR.common.exportLabel}</button>
         </span>
       </header>
-      {notice && <p className="banner notice-bar" role="alert"><span>{notice}</span> <button className="btn small" type="button" onClick={() => setNotice("")}>OK</button></p>}
+      {notice && <p className="banner notice-bar" role="alert"><span>{notice}</span> <button className="btn small" type="button" onClick={() => setNotice("")}>{STR.common.ok}</button></p>}
       {jobs.map((job) => (
         <div key={job.id} className="job" role="status">
           <span>{job.label}</span> <progress max="1" value={job.progress} aria-label={job.label} />
-          {job.stop && <button className="btn small" type="button" onClick={() => job.stop.abort()}>Stop</button>}
+          {job.stop && <button className="btn small" type="button" onClick={() => job.stop.abort()}>{STR.common.stop}</button>}
         </div>
       ))}
       <div className="editor-main">
         <Panels project={project} time={time} edit={edit} insert={insert} insertAll={insertAll} library={library} addToTimeline={addToTimeline} onImport={importFiles} onDelete={(m) => library.remove(m).catch((err) => showError(err.message))} onCaptions={makeCaptions} onMusic={addMusic} isBusy={jobs.length > 0} onError={showError} onNotice={setNotice} />
         <Preview player={player} project={project} time={time} isPlaying={isPlaying} selected={selected} onSelect={setSelectedId} edit={edit} />
-        <section className="panel-box inspector-box" aria-label="Clip settings">
+        <section className="panel-box inspector-box" aria-label={STR.editorPage.clipSettings}>
           <div className="panel-body"><Inspector item={selected} project={project} time={time} edit={edit} media={media} onLut={(file) => library.add(file)} onCutOut={cutOut} onTrackFace={trackFace} /></div>
         </section>
       </div>
-      <div className="timeline-tools" role="group" aria-label="Timeline tools">
+      <div className="timeline-tools" role="group" aria-label={STR.editorPage.timelineTools}>
         <FileButton label="+ Video" accept="video/*,.mkv" multiple className="primary" onFiles={(files) => importFiles(files, ["video"])} />
         <FileButton label="+ Overlay" accept="image/*,video/*,.mkv" multiple className="primary" onFiles={(files) => importFiles(files, ["image", "video"], addOverlay)} />
-        <button className="btn small primary" type="button" onClick={() => insert(createItem("text", { start: player.time, duration: 4 }))}>+ Text</button>
+        <button className="btn small primary" type="button" onClick={() => insert(createItem("text", { start: player.time, duration: 4 }))}>{STR.editorPage.text}</button>
         <FileButton label="+ Audio" accept="audio/*,.m4a" multiple className="primary" onFiles={(files) => importFiles(files, ["audio"])} />
-        <button className="btn small" type="button" disabled={!canUndo} onClick={undo}>Undo</button>
-        <button className="btn small" type="button" disabled={!canRedo} onClick={redo}>Redo</button>
-        <button className="btn small" type="button" onClick={actions.split}>Split</button>
-        <button className="btn small" type="button" disabled={!selected} onClick={actions.duplicate}>Duplicate</button>
-        <button className="btn small" type="button" disabled={!selected} onClick={actions.earlier} aria-label="Swap with the clip before">◀ Move</button>
-        <button className="btn small" type="button" disabled={!selected} onClick={actions.later} aria-label="Swap with the clip after">Move ▶</button>
-        <button className="btn small" type="button" disabled={!selected} onClick={actions.remove}>Delete</button>
-        <button className="btn small" type="button" disabled={!selected} onClick={actions.ripple}>Delete and close gap</button>
-        <label className="check"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />Snap</label>
+        <button className="btn small" type="button" disabled={!canUndo} onClick={undo}>{STR.editorPage.undo}</button>
+        <button className="btn small" type="button" disabled={!canRedo} onClick={redo}>{STR.editorPage.redo}</button>
+        <button className="btn small" type="button" onClick={actions.split}>{STR.editorPage.split}</button>
+        <button className="btn small" type="button" disabled={!selected} onClick={actions.duplicate}>{STR.editorPage.duplicate}</button>
+        <button className="btn small" type="button" disabled={!selected} onClick={actions.earlier} aria-label={STR.editorPage.swapWithTheClipBefore}>{STR.editorPage.move}</button>
+        <button className="btn small" type="button" disabled={!selected} onClick={actions.later} aria-label={STR.editorPage.swapWithTheClipAfter}>{STR.editorPage.move2}</button>
+        <button className="btn small" type="button" disabled={!selected} onClick={actions.remove}>{STR.common.deleteLabel}</button>
+        <button className="btn small" type="button" disabled={!selected} onClick={actions.ripple}>{STR.editorPage.deleteAndCloseGap}</button>
+        <label className="check"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />{STR.editorPage.snap}</label>
         <span className="top-end">
-          <button className="btn small" type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.3)}>-</button>
-          <button className="btn small" type="button" onClick={() => setScale(Math.min(200, Math.max(0.2, (window.innerWidth - 220) / Math.max(1, projectLength(project)))))}>Fit</button>
-          <button className="btn small" type="button" aria-label="Zoom in" onClick={() => zoom(1.3)}>+</button>
+          <button className="btn small" type="button" aria-label={STR.editorPage.zoomOut} onClick={() => zoom(1 / 1.3)}>-</button>
+          <button className="btn small" type="button" onClick={() => setScale(Math.min(200, Math.max(0.2, (window.innerWidth - 220) / Math.max(1, projectLength(project)))))}>{STR.editorPage.fit}</button>
+          <button className="btn small" type="button" aria-label={STR.editorPage.zoomIn} onClick={() => zoom(1.3)}>+</button>
         </span>
       </div>
       <Timeline project={project} media={media} time={time} scale={scale} snap={snap} selectedId={selectedId} onSelect={setSelectedId} onSeek={player.seek} edit={edit} />
       {dialog === "export" && <ExportDialog project={project} client={clients[1]} onClose={() => setDialog("")} />}
       {dialog === "thumbnail" && <ThumbnailDialog project={project} player={player} startTime={Math.min(time, Math.max(0, projectLength(project) - 0.1))} onClose={() => setDialog("")} onError={showError} />}
-      {dialog === "keys" && <Dialog title="Keyboard shortcuts" onClose={() => setDialog("")}><dl className="shortcuts">{SHORTCUTS.map(([k, what]) => <div key={k}><dt>{k}</dt><dd>{what}</dd></div>)}</dl></Dialog>}
+      {dialog === "keys" && <Dialog title={STR.editorPage.keyboardShortcuts} onClose={() => setDialog("")}><dl className="shortcuts">{SHORTCUTS.map(([k, what]) => <div key={k}><dt>{k}</dt><dd>{what}</dd></div>)}</dl></Dialog>}
     </div>
   );
 }
@@ -295,12 +296,12 @@ export default function EditorPage({ projectId }) {
   const [state, setState] = useState({});
   useEffect(() => {
     loadProject(projectId).then(
-      (project) => setState(project ? { project } : { error: "This project was not found in this browser." }),
-      (err) => setState({ error: `The project could not be opened: ${err.message}` }),
+      (project) => setState(project ? { project } : { error: STR.editorPage.thisProjectWasNotFound }),
+      (err) => setState({ error: STR.editorPage.theProjectCouldNotBe2(err.message) }),
     );
   }, [projectId]);
   if (state.project) return <Editor initial={state.project} />;
   return (
-    <main className="setup"><div className="setup-card" role="status"><p>{state.error || "Opening the project..."}</p>{state.error && <a className="btn" href="?edit=list">See all projects</a>}</div></main>
+    <main className="setup"><div className="setup-card" role="status"><p>{state.error || STR.editorPage.openingTheProject}</p>{state.error && <a className="btn" href="?edit=list">{STR.editorPage.seeAllProjects}</a>}</div></main>
   );
 }
