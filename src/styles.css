@@ -165,10 +165,10 @@ input, textarea {
   animation: border-turn 6s linear infinite;
   will-change: transform;
 }
-.tile { --rim: 2px; --pipe: 10px; --border: calc(var(--rim) * 2 + var(--pipe)); }
+.tile { --border: 2px; } /* the turning line, inside the 5px border */
 @keyframes border-turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .tile:not(.screen)::before { animation: none; } }
-/* 5px gradient border outside the pipe: the second background shows only under the clear border. */
+/* 5px gradient border: the second background shows only under the clear border. */
 .tile:not(.screen) {
   border: 5px solid transparent;
   border-radius: 18px;
@@ -176,39 +176,9 @@ input, textarea {
 }
 .tile:not(.screen):is(:fullscreen, .covering) { border: 0; border-radius: 0; }
 
-/*
- * Hollow pipe: four dark strips between two thin lines of the turning gradient. Each strip only
- * slides a ready-made line of text (transform), so it costs little CPU.
- */
-.code-pipe {
-  position: absolute;
-  overflow: hidden;
-  --shade: rgb(3 5 6 / 0.85), rgb(3 5 6 / 0.25), rgb(3 5 6 / 0.85); /* makes the strip look round */
-  font: 700 calc(var(--pipe) - 1px) / var(--pipe) Consolas, "Courier New", monospace;
-  white-space: pre;
-  user-select: none;
-  pointer-events: none;
-}
-.code-pipe:is(.top, .bottom) { left: var(--rim); right: var(--rim); height: var(--pipe); background: linear-gradient(var(--shade)), linear-gradient(90deg, var(--pipe-colors)); }
-.code-pipe:is(.left, .right) { top: var(--rim); bottom: var(--rim); width: var(--pipe); background: linear-gradient(90deg, var(--shade)), linear-gradient(var(--pipe-colors)); writing-mode: vertical-rl; }
-.code-pipe.top { top: var(--rim); border-radius: 12px 12px 0 0; }
-.code-pipe.bottom { bottom: var(--rim); border-radius: 0 0 12px 12px; }
-.code-pipe.left { left: var(--rim); border-radius: 12px 0 0 12px; }
-.code-pipe.right { right: var(--rim); border-radius: 0 12px 12px 0; }
-.code-pipe span { display: block; width: max-content; height: max-content; animation-duration: 70s; animation-timing-function: linear; animation-iteration-count: infinite; will-change: transform; }
-.code-pipe span::before { content: attr(data-code); }
-/* Gradient characters. It repeats 8 times over both halves of the text, so the loop stays seamless. */
-.code-pipe span { color: transparent; -webkit-background-clip: text; background-clip: text; }
-.code-pipe:is(.top, .bottom) span { animation-name: code-x; background-image: linear-gradient(90deg, var(--code)); background-size: 12.5% 100%; }
-.code-pipe:is(.left, .right) span { animation-name: code-y; background-image: linear-gradient(var(--code)); background-size: 100% 12.5%; }
-.code-pipe:is(.bottom, .left) span { animation-direction: reverse; }
-@keyframes code-x { from { transform: translateX(-50%); } to { transform: none; } }
-@keyframes code-y { from { transform: translateY(-50%); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .code-pipe span { animation: none; } }
-.tile:not(.screen):is(:fullscreen, .covering)::before,
-.tile:is(:fullscreen, .covering) .code-pipe { display: none; }
-.tile-frame { position: absolute; inset: var(--border); margin: auto; overflow: hidden; border-radius: 6px; background: var(--tile); }
-.tile:not(.screen) > .tile-placeholder { inset: var(--border); border-radius: 6px; }
+.tile:not(.screen):is(:fullscreen, .covering)::before { display: none; }
+.tile-frame { position: absolute; inset: var(--border); margin: auto; overflow: hidden; border-radius: 11px; background: var(--tile); }
+.tile:not(.screen) > .tile-placeholder { inset: var(--border); border-radius: 11px; }
 .tile-video, .tile-background { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tile-video.mirrored { transform: scaleX(-1); }
 /* Upright phone video: the whole picture, over a blurred copy of itself or on black. */
@@ -246,7 +216,7 @@ input, textarea {
   .tile-badge { left: calc(var(--border) + 2px); bottom: calc(var(--border) + 2px); max-width: calc(100% - var(--border) * 2 - 4px); padding: 1px 7px; font-size: 12px; }
 }
 @container (max-width: 130px) {
-  .tile > * { --rim: 1px; --pipe: 6px; --border: 8px; } /* thinner pipe, so the video stays visible */
+  .tile > * { --border: 1px; }
   .tile-actions { gap: 1px; }
   .tile-actions .btn { min-height: 26px; padding: 0 2px; }
   .tile-badge { font-size: 11px; line-height: 1.3; }

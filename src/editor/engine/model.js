@@ -70,13 +70,20 @@ const isFree = (project, trackId, start, duration, ignoreId) =>
   itemsOn(project, trackId).every((item) => item.id === ignoreId || itemEnd(item) <= start + 1e-3 || item.start >= start + duration - 1e-3);
 
 /** First track of the right kind with room at that time; adds a track when there is none. */
-export function addItem(project, item) {
-  const kind = TRACK_FOR[item.type];
+export const addItem = (project, item) => addItemTo(project, item, TRACK_FOR[item.type]);
+export function addItemTo(project, item, kind) {
   const free = project.tracks.find((t) => t.kind === kind && isFree(project, t.id, item.start, item.duration));
   if (free) return withItems(project, [...project.items, { ...item, trackId: free.id }]);
   const next = addTrack(project, kind);
   const trackId = next.tracks.filter((t) => t.kind === kind).at(-1).id;
   return withItems(next, [...next.items, { ...item, trackId }]);
+}
+
+/** A video goes to the main video track: at its own time if there is room, otherwise after the last clip, so it never covers another one. */
+export function addVideo(project, item) {
+  const main = project.tracks.find((t) => t.kind === "video");
+  if (!main || isFree(project, main.id, item.start, item.duration)) return addItem(project, item);
+  return addItem(project, { ...item, start: Math.max(...itemsOn(project, main.id).map(itemEnd)) });
 }
 
 /** Tracks later in the list are drawn on top, so new ones go after the last of their kind. */

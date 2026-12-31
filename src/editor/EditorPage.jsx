@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./editor.css";
+import { FileButton } from "./ui/fields.jsx";
 import Dialog from "./ui/Dialog.jsx";
 import ExportDialog from "./ui/ExportDialog.jsx";
 import Inspector from "./ui/Inspector.jsx";
@@ -9,7 +10,7 @@ import ThumbnailDialog from "./ui/ThumbnailDialog.jsx";
 import Timeline from "./ui/Timeline.jsx";
 import { recogniseSpeech, toCaptions } from "./engine/captions.js";
 import { loadProject } from "./engine/db.js";
-import { addItem, createItem, duplicateItem, itemById, itemsOn, patchItem, projectLength, removeItem, reorderItem, rippleDelete, splitItem } from "./engine/model.js";
+import { addItem, addItemTo, addVideo, createItem, duplicateItem, itemById, itemsOn, patchItem, projectLength, removeItem, reorderItem, rippleDelete, splitItem } from "./engine/model.js";
 import { makeMusic } from "./engine/music.js";
 import { createPlayer, soundOnly } from "./engine/player.js";
 import { FORMATS, MODES } from "./engine/presets.js";
@@ -43,6 +44,7 @@ function Editor({ initial }) {
   const player = useMemo(() => createPlayer({ client: clients[0], onTime: setTime, onPlaying: setIsPlaying, onError: showError }), [clients, showError]);
   const library = useMedia({ projectId: initial.id, clients, onError: showError });
   const { media } = library;
+  const justAdded = useRef(""); // id of the clip to show after it is on the timeline
   const selected = itemById(project, selectedId);
   useEffect(() => () => {
     player.close();
@@ -50,14 +52,34 @@ function Editor({ initial }) {
   }, [clients, player]);
   useEffect(() => {
     player.update(project, media);
+    // Something was just added: make sure it can be seen, and a new title can be typed over at once.
+    const added = itemById(project, justAdded.current);
+    if (!added) return;
+    justAdded.current = "";
+    if (player.time < added.start || player.time >= itemEnd(added)) player.seek(added.start);
+    if (added.type === "text" && !added.isCaption) document.querySelector(".inspector-box textarea")?.select();
   }, [player, project, media]);
+  useEffect(() => player.select(selectedId), [player, selectedId]);
 
-  const insertAll = useCallback((items) => {
-    edit((p) => items.reduce(addItem, p));
+  const insertAll = useCallback((items, place = addItem) => {
+    edit((p) => items.reduce((next, item) => place(next, item), p));
+    justAdded.current = items.at(-1).id;
     setSelectedId(items.at(-1).id);
   }, [edit]);
   const insert = useCallback((item) => insertAll([item]), [insertAll]);
   const itemFor = (m, start) => createItem(m.kind, { mediaId: m.id, start, duration: m.kind === "image" ? 4 : m.duration, ...(m.kind === "image" ? { w: 0.4, h: 0.4, fit: "contain" } : {}) });
+  const addToTimeline = (m) => insertAll([itemFor(m, player.time)], m.kind === "video" ? addVideo : addItem);
+  /** Pictures and videos over the main video, small at first. */
+  const addOverlay = (m) => insertAll([{ ...itemFor(m, player.time), w: 0.4, h: 0.4, fit: "contain" }], (p, item) => addItemTo(p, item, "overlay"));
+  /** Reads files one after another, so they keep their order on the timeline. */
+  async function importFiles(files, wanted, place = addToTimeline) {
+    for (const file of files) {
+      const m = await library.add(file);
+      if (!m || m.kind === "lut") continue;
+      if (wanted && !wanted.includes(m.kind)) showError(`${m.name} is ${m.kind === "image" ? "an image" : m.kind === "audio" ? "a sound" : "a video"}. It is in the Media list, not on the timeline.`);
+      else place(m);
+    }
+  }
 
   // First opening after a call: bring in its recordings, the one made for this mode on the timeline.
   const hasLoaded = useRef(false);
@@ -234,13 +256,17 @@ function Editor({ initial }) {
         </div>
       ))}
       <div className="editor-main">
-        <Panels project={project} time={time} edit={edit} insert={insert} insertAll={insertAll} library={library} addToTimeline={(m, at) => insert(itemFor(m, at))} onDelete={(m) => library.remove(m).catch((err) => showError(err.message))} onCaptions={makeCaptions} onMusic={addMusic} isBusy={jobs.length > 0} onError={showError} onNotice={setNotice} />
+        <Panels project={project} time={time} edit={edit} insert={insert} insertAll={insertAll} library={library} addToTimeline={addToTimeline} onImport={importFiles} onDelete={(m) => library.remove(m).catch((err) => showError(err.message))} onCaptions={makeCaptions} onMusic={addMusic} isBusy={jobs.length > 0} onError={showError} onNotice={setNotice} />
         <Preview player={player} project={project} time={time} isPlaying={isPlaying} selected={selected} onSelect={setSelectedId} edit={edit} />
         <section className="panel-box inspector-box" aria-label="Clip settings">
           <div className="panel-body"><Inspector item={selected} project={project} time={time} edit={edit} media={media} onLut={(file) => library.add(file)} onCutOut={cutOut} onTrackFace={trackFace} /></div>
         </section>
       </div>
       <div className="timeline-tools" role="group" aria-label="Timeline tools">
+        <FileButton label="+ Video" accept="video/*,.mkv" multiple className="primary" onFiles={(files) => importFiles(files, ["video"])} />
+        <FileButton label="+ Overlay" accept="image/*,video/*,.mkv" multiple className="primary" onFiles={(files) => importFiles(files, ["image", "video"], addOverlay)} />
+        <button className="btn small primary" type="button" onClick={() => insert(createItem("text", { start: player.time, duration: 4 }))}>+ Text</button>
+        <FileButton label="+ Audio" accept="audio/*,.m4a" multiple className="primary" onFiles={(files) => importFiles(files, ["audio"])} />
         <button className="btn small" type="button" disabled={!canUndo} onClick={undo}>Undo</button>
         <button className="btn small" type="button" disabled={!canRedo} onClick={redo}>Redo</button>
         <button className="btn small" type="button" onClick={actions.split}>Split</button>

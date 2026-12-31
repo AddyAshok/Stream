@@ -5,7 +5,13 @@ import { parseCube } from "./engine/grade.js";
 
 const PROXY_FROM = 1200; // videos with a longer short side than this get a small preview copy
 
-const kindOf = (file) => (/\.cube$/i.test(file.name) ? "lut" : file.type.split("/")[0]);
+// Some systems give no type for files such as .mkv or .m4a, so the ending of the name decides then.
+const ENDINGS = { lut: /\.cube$/i, video: /\.(mp4|m4v|mov|mkv|webm)$/i, audio: /\.(mp3|m4a|wav|aac|ogg|opus|flac)$/i, image: /\.(jpe?g|png|webp|gif|avif|bmp)$/i };
+const kindOf = ({ name = "", type = "" }) => {
+  if (ENDINGS.lut.test(name)) return "lut";
+  const kind = type.split("/")[0];
+  return ["video", "audio", "image"].includes(kind) ? kind : Object.keys(ENDINGS).find((k) => ENDINGS[k].test(name)) || kind;
+};
 
 /** The files of one project: add, read, preview copies and delete. */
 export function useMedia({ projectId, clients, onError }) {

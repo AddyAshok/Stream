@@ -100,7 +100,7 @@ export function drawPersonTile(ctx, tile, video, outerBox, options) {
   const largest = options.format === "9:16" ? 36 : 27; // reels are watched on small screens
   const size = Math.max(16, Math.min(largest, box.height / 12));
   const hasPicture = tile.stream && tile.videoOn && video.videoWidth;
-  clipTile(ctx, box, tile.stream ? COLORS.tile : COLORS.waiting, 0);
+  clipTile(ctx, box, tile.stream ? COLORS.tile : COLORS.waiting, box.radius);
   if (hasPicture) {
     drawPersonVideo(ctx, tile, video, box, options);
   } else {

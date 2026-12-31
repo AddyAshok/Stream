@@ -111,7 +111,7 @@ Only the interviewer can record. Everyone else sees a "being recorded" notice.
 - **Browsers:** Chrome or Edge on a laptop or desktop. Phones show a message instead; they can still record 9:16.
 - **Slow video:** if someone's video shows no new picture for 3 seconds, the interviewer sees "<Name> ki video slow hai." The recording continues.
 
-Each person has their own border, gradient and flowing characters (`src/lib/tileThemes.js`), on the page and in both recordings.
+Each person has their own animated gradient border (`src/lib/tileThemes.js`), on the page and in both recordings.
 
 **Record 9:16** is drawn separately, so it does not need tab sharing.
 
@@ -204,8 +204,8 @@ src/
   lib/tileLook.js            how phone video sits in its tile
   lib/micProcessor.js        voice clean-up
   lib/drawLayout.js          one frame of the reel or a preview
-  lib/tileThemes.js          each person's colors and characters
-  lib/canvasFrame.js         border and code pipe in the 9:16 reel
+  lib/tileThemes.js          each person's border colors
+  lib/canvasFrame.js         border in the 9:16 reel
   lib/recordLayout.js        where tiles go in 16:9 and 9:16
   lib/canvasTiles.js         draws each tile
   components/CallEnded.jsx   choice after the call

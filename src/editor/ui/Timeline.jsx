@@ -148,7 +148,8 @@ export default function Timeline({ project, media, time, scale, snap, selectedId
         <div className="playhead" style={{ left: LABELS + time * scale }} />
       </div>
       <div className="add-tracks">
-        {["video", "overlay", "text", "audio"].map((kind) => <button key={kind} className="btn small" type="button" onClick={() => edit((p) => addTrack(p, kind))}>+ {kind} track</button>)}
+        <span className="hint">Add an empty row:</span>
+        {["video", "overlay", "text", "audio"].map((kind) => <button key={kind} className="btn small" type="button" onClick={() => edit((p) => addTrack(p, kind))}>{kind[0].toUpperCase() + kind.slice(1)}</button>)}
       </div>
     </div>
   );

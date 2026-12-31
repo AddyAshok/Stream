@@ -27,6 +27,7 @@ export function createPlayer({ client, onTime, onPlaying, onError }) {
   let project = null;
   let media = new Map();
   let canvas = null;
+  let selectedId = "";
   let time = 0;
   let playing = false;
   let context = null;
@@ -98,11 +99,16 @@ export function createPlayer({ client, onTime, onPlaying, onError }) {
     return video?.readyState >= 2 ? [[item.id, { image: video, width: video.videoWidth, height: video.videoHeight }]] : [];
   }));
 
+  /** While paused, the selected text shows without its animation; otherwise a new title would be invisible at its first frame. */
+  const settled = () => (playing || !project.items.some((i) => i.id === selectedId && i.type === "text") ? project : {
+    ...project, items: project.items.map((i) => (i.id === selectedId ? { ...i, animIn: "none", animOut: "none" } : i)),
+  });
+
   function draw() {
     if (!canvas || !project) return;
     const shown = sync();
     try {
-      drawProject(canvas.getContext("2d", { alpha: false }), project, time, framesFrom(shown, (item) => pool.get(item.id)?.video), assets);
+      drawProject(canvas.getContext("2d", { alpha: false }), settled(), time, framesFrom(shown, (item) => pool.get(item.id)?.video), assets);
     } catch (err) {
       report(err);
     }
@@ -197,6 +203,10 @@ export function createPlayer({ client, onTime, onPlaying, onError }) {
       onTime(time);
       if (playing) startSound();
       draw();
+    },
+    select(id) {
+      selectedId = id;
+      if (!playing) draw();
     },
     setCanvas(element) {
       canvas = element;

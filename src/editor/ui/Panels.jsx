@@ -16,11 +16,11 @@ const TITLES = [
   ["Bounce", { text: "Look at this!", font: "Arial Black", size: 0.08, color: "#ffe14d", animIn: "bounce", outlineWidth: 10 }],
 ];
 
-function MediaPanel({ library, project, time, addToTimeline, onDelete }) {
+function MediaPanel({ library, project, addToTimeline, onImport, onDelete }) {
   return (
     <>
-      <FileButton label="Add video, sound or image" accept="video/*,audio/*,image/*,.cube" multiple className="primary" onFiles={(files) => files.forEach((f) => library.add(f))} />
-      <p className="hint">Files stay on this computer. Nothing is uploaded.</p>
+      <FileButton label="Add video, sound or image" accept="video/*,audio/*,image/*,.mkv,.m4a,.cube" multiple className="primary" onFiles={(files) => onImport(files)} />
+      <p className="hint">New files go on the timeline. Files stay on this computer. Nothing is uploaded.</p>
       <ul className="media-list">
         {library.media.filter((m) => m.kind !== "mask").map((m) => {
           const isUsed = project.items.some((i) => i.mediaId === m.id || i.color.lutId === m.id);
@@ -29,7 +29,7 @@ function MediaPanel({ library, project, time, addToTimeline, onDelete }) {
               <strong>{m.name}</strong>
               <span className="hint">{[m.kind, m.width && `${m.width}x${m.height}`, m.duration && formatTime(m.duration), m.proxy && "preview copy"].filter(Boolean).join(", ")}{m.isMissing && " - the file is missing"}</span>
               <span className="setting-row">
-                {m.kind !== "lut" && <button className="btn small" type="button" aria-label={`Add ${m.name} to the timeline`} onClick={() => addToTimeline(m, time)}>Add</button>}
+                {m.kind !== "lut" && <button className="btn small" type="button" aria-label={`Add ${m.name} to the timeline`} onClick={() => addToTimeline(m)}>Add</button>}
                 {m.kind === "video" && !m.proxy && <button className="btn small" type="button" onClick={() => library.makeProxy(m)} title="A small copy for a smoother preview. The export still uses the original.">Preview copy</button>}
                 {!isUsed && <button className="btn small" type="button" aria-label={`Delete ${m.name}`} onClick={() => onDelete(m)}>Delete</button>}
               </span>
