@@ -25,9 +25,10 @@ function openMix(tracks) {
  * Records 16:9 (a capture of this tab, limited to the videos), 9:16 (a canvas) or both.
  * getStage: the element with the videos. draw(ctx, format) paints a reel frame.
  * audioTracks: everyone's sound. ownTracks: only mine, which the tab itself does not play.
+ * hasOwnVolumes: the host turned someone down for themselves, so the tab's sound is not complete.
  * onChange gets "16:9", "9:16", "both" or "" (nothing).
  */
-export function useRecorder({ getStage, draw, quality, reelLimit, audioTracks, ownTracks, isLive, onChange, onSlow, onError }) {
+export function useRecorder({ getStage, draw, quality, reelLimit, audioTracks, ownTracks, hasOwnVolumes, isLive, onChange, onSlow, onError }) {
   const [startTimes, setStartTimes] = useState({}); // format -> when it started
   const [starting, setStarting] = useState(false);
   const [capture, setCapture] = useState(null); // 16:9: { phase: "picking" | "on", isClean }
@@ -35,7 +36,7 @@ export function useRecorder({ getStage, draw, quality, reelLimit, audioTracks, o
   const recorders = useRef(new Map()); // format -> recorder
   const mixes = useRef(new Map()); // format -> { track, sync, close, tracks() }
   const latest = useRef({});
-  latest.current = { draw, audioTracks, ownTracks, isLive, onChange, onSlow };
+  latest.current = { draw, audioTracks, ownTracks, hasOwnVolumes, isLive, onChange, onSlow };
 
   const formats = Object.keys(startTimes);
   const recording = formats.length > 0;
@@ -61,10 +62,10 @@ export function useRecorder({ getStage, draw, quality, reelLimit, audioTracks, o
     publish();
   }
 
-  /** The tab's sound has everyone but me. Without tab sound, mix all voices directly instead. */
+  /** The tab's sound has everyone but me. Without it, or when the host turned someone down, mix all voices directly. */
   async function openTab() {
     const tab = await captureRoom(getStage());
-    const tracks = () => (tab.audioTrack ? [tab.audioTrack, ...latest.current.ownTracks] : latest.current.audioTracks);
+    const tracks = () => (tab.audioTrack && !latest.current.hasOwnVolumes ? [tab.audioTrack, ...latest.current.ownTracks] : latest.current.audioTracks);
     tab.videoTrack.addEventListener("ended", () => stop("16:9")); // the browser's own "Stop sharing"
     return { source: tab, tracks };
   }

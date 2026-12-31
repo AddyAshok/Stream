@@ -6,6 +6,10 @@ export const MicIcon = () => <Icon path={MIC} />;
 export const MicOffIcon = () => <Icon path={`${MIC}M4 3l16 18`} />;
 const STAR = "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8Z";
 
+const SPEAKER = "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z";
+export const SoundIcon = () => <Icon path={`${SPEAKER}M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11`} />;
+export const SoundOffIcon = () => <Icon path={`${SPEAKER}M16 9.5l5 5M21 9.5l-5 5`} />;
+
 export const SpotlightIcon = () => <Icon path={STAR} />;
 export const UnspotlightIcon = () => <Icon path={`${STAR}M4 3l16 18`} />;
 export const FullScreenIcon = () => <Icon path="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />;

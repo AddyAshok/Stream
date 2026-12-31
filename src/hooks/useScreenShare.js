@@ -1,16 +1,24 @@
 import { useCallback, useRef, useState } from "react";
 import { SCREEN_CONSTRAINTS } from "../config.js";
+import { createFileShare } from "../lib/fileShare.js";
 
-/** Picks a screen, window or tab to share (with audio when offered). Sending happens in screenLinks.js. */
+/** Picks a screen, window or tab to share (with audio when offered), or photos and videos on phones. Sending happens in screenLinks.js. */
 export function useScreenShare({ canShare, onError }) {
   const [screenStream, setScreenStream] = useState(null);
+  const [fileShare, setFileShare] = useState(null);
+  const [isPlaying, setIsPlaying] = useState(false);
   const streamRef = useRef(null);
+  const fileRef = useRef(null);
   const canShareRef = useRef(canShare);
   canShareRef.current = canShare;
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    fileRef.current?.close();
+    fileRef.current = null;
+    setFileShare(null);
+    setIsPlaying(false);
     setScreenStream(null);
   }, []);
 
@@ -30,5 +38,24 @@ export function useScreenShare({ canShare, onError }) {
     }
   }
 
-  return { screenStream, start, stop };
+  /** Phones: photos, or one video. */
+  async function startFiles(files) {
+    try {
+      const isKnown = files.every((f) => /^(image|video)\//.test(f.type));
+      if (!isKnown) throw new Error("choose photos or a video.");
+      const share = await createFileShare(files, { onPlaying: setIsPlaying });
+      if (!canShareRef.current || streamRef.current) {
+        share.stream.getTracks().forEach((t) => t.stop());
+        return share.close();
+      }
+      fileRef.current = share;
+      streamRef.current = share.stream;
+      setFileShare(share);
+      setScreenStream(share.stream);
+    } catch (err) {
+      onError(`Sharing did not start: ${err.message}`);
+    }
+  }
+
+  return { screenStream, fileShare, isPlaying, start, startFiles, stop };
 }

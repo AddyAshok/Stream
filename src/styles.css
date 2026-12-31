@@ -187,7 +187,7 @@ input, textarea {
 .tile-background { transform: scale(1.1); filter: blur(24px) brightness(0.6); }
 .tile-background.mirrored { transform: scale(-1.1, 1.1); }
 .tile-actions { position: absolute; top: calc(var(--border) + 6px); right: calc(var(--border) + 6px); z-index: 1; display: flex; gap: 6px; }
-.tile-actions .btn { display: flex; align-items: center; gap: 6px; background: rgb(13 20 23 / 0.85); }
+.tile-actions .btn { display: flex; align-items: center; gap: 6px; white-space: nowrap; background: rgb(13 20 23 / 0.85); }
 .tile-badge {
   position: absolute;
   left: calc(var(--border) + 6px);
@@ -206,7 +206,7 @@ input, textarea {
 .icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Small tiles: icons only (the full text stays in aria-label). */
-@container (max-width: 400px) {
+@container (max-width: 500px) {
   .tile-actions .btn span { display: none; }
 }
 @container (max-width: 260px) {
@@ -311,6 +311,11 @@ input, textarea {
 .person { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .person .hint { display: block; }
 
+.person-sound { display: flex; align-items: center; gap: 6px; }
+.person-sound input { width: 84px; padding: 0; accent-color: var(--accent); }
+.person-sound .btn { display: flex; align-items: center; min-height: 32px; padding: 2px 8px; }
+.person-sound .btn span { display: none; }
+
 .recording-options { display: grid; gap: 8px; }
 .recording-options label:not(.check) { color: var(--muted); font-size: 14px; }
 .check { display: flex; align-items: center; gap: 8px; min-height: 32px; color: var(--text); }
@@ -345,6 +350,16 @@ input, textarea {
 .percent-input { width: 72px; min-height: 0; padding: 4px 8px; }
 .percent-sign { align-self: center; }
 .swatch { width: 14px; height: 14px; border: 1px solid var(--muted); border-radius: 3px; }
+
+/* ---- Sharing from a phone ---- */
+.share-dialog { width: min(420px, calc(100vw - 24px)); }
+.share-dialog > .btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin-bottom: 10px; }
+.share-dialog > .btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.share-bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--raised); }
+.share-picture { flex: none; }
+.share-picture canvas { display: block; max-width: 120px; max-height: 90px; border-radius: 6px; }
+.share-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.share-buttons strong { width: 100%; font-size: 14px; }
 
 /* ---- Controls ---- */
 .controls {

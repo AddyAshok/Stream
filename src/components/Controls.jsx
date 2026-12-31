@@ -34,10 +34,11 @@ function MeetingButton({ status, ready, actions }) {
 }
 
 /** Control bar. Focus mode mein yahi floating toolbar ban jata hai. */
-export default function Controls({ isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave, landscape, fit, onFit, onPreview }) {
+export default function Controls({ isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave, landscape, fit, onFit, onPreview, onPhoneShare }) {
   const sharing = Boolean(screen.screenStream);
   const { actions, status } = meeting;
   const disabled = !media.stream;
+  const isPhone = deviceType() === "mobile";
   const confirmLeave = () => window.confirm("Are you sure you want to leave the meeting?") && actions.leave();
 
   return (
@@ -53,13 +54,13 @@ export default function Controls({ isHost, meeting, media, screen, recorder, vie
         onClick={media.toggleMic}
       />
       <Toggle icon={media.camOn ? CameraIcon : CameraOffIcon} short="Camera" on={!media.camOn} tone="off" onText="Turn on camera" offText="Turn off camera" disabled={disabled} onClick={media.toggleCam} />
-      {canCaptureScreen() && (
-        <Toggle icon={ShareIcon} short={sharing ? "Stop" : "Share"} on={sharing} onText="Stop sharing" offText="Share screen" disabled={!sharing && !canShare} onClick={sharing ? screen.stop : screen.start} />
+      {(canCaptureScreen() || isPhone) && (
+        <Toggle icon={ShareIcon} short={sharing ? "Stop" : "Share"} on={sharing} onText="Stop sharing" offText={isPhone ? "Share" : "Share screen"} disabled={!sharing && !canShare} onClick={sharing ? screen.stop : isPhone ? onPhoneShare : screen.start} />
       )}
       {isHost && <RecordButtons recorder={recorder} isLive={isLive} canPreview={!disabled} onPreview={onPreview} />}
       {isHost && <Toggle icon={HideIcon} short={view.focus ? "Show UI" : "Hide UI"} on={view.focus} onText="Show UI" offText="Hide UI" disabled={Boolean(recorder.capture)} onClick={view.toggleFocus} />}
       <Toggle icon={view.fullscreen ? ExitFullScreenIcon : FullScreenIcon} short={view.fullscreen ? "Exit" : "Full"} on={view.fullscreen} onText="Exit full screen" offText="Full screen" disabled={Boolean(recorder.capture)} onClick={view.toggleFullscreen} />
-      {deviceType() === "mobile" && !landscape && <PhoneFitMenu fit={fit} onFit={onFit} />}
+      {isPhone && !landscape && <PhoneFitMenu fit={fit} onFit={onFit} />}
       {isHost ? (
         <MeetingButton status={status} ready={!disabled && meeting.phase === "joined"} actions={actions} />
       ) : (

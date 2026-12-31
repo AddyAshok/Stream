@@ -5,6 +5,7 @@ import Controls from "./Controls.jsx";
 import HintBar from "./HintBar.jsx";
 import InviteBar from "./InviteBar.jsx";
 import PeoplePanel from "./PeoplePanel.jsx";
+import { PhoneShareBar, PhoneShareDialog } from "./PhoneShare.jsx";
 import PreviewModal from "./PreviewModal.jsx";
 import RecordingOptions from "./RecordingOptions.jsx";
 import RequestBar from "./RequestBar.jsx";
@@ -19,6 +20,7 @@ import { useLandscape } from "../hooks/useLandscape.js";
 import { useLeaveWarning } from "../hooks/useLeaveWarning.js";
 import { useLocalMedia } from "../hooks/useLocalMedia.js";
 import { useMeeting } from "../hooks/useMeeting.js";
+import { usePersonSound } from "../hooks/usePersonSound.js";
 import { usePhoneFit } from "../hooks/usePhoneFit.js";
 import { useRecorder } from "../hooks/useRecorder.js";
 import { useScreenShare } from "../hooks/useScreenShare.js";
@@ -84,7 +86,9 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
     hostMuted: Boolean(meeting.members.find((m) => m.id === meeting.selfId)?.hostMuted),
   });
   const canShare = isLive && Boolean(media.stream) && !meeting.presenterId;
+  const [isShareOpen, setIsShareOpen] = useState(false); // phones: what to share
   const screen = useScreenShare({ canShare, onError: setNotice });
+  const sound = usePersonSound();
   const spotlight = useSpotlight(roomId, meeting.presenterId);
 
   const people = buildTiles({ meeting, isHost, name, media, fit, landscape });
@@ -111,6 +115,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
     reelLimit: recordOptions.reelLimit,
     audioTracks: soundOf(heard),
     ownTracks: soundOf(heard.filter((t) => t.isLocal)),
+    hasOwnVolumes: heard.some((t) => !t.isLocal && (sound.soundOf(t.id).isOff || sound.soundOf(t.id).volume < 1)),
     isLive,
     onChange: (kind) => {
       setIsRecording(Boolean(kind));
@@ -164,6 +169,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
     if (isActive) return;
     recorder.stopAll();
     setIsPreviewOpen(false);
+    setIsShareOpen(false);
     screen.stop();
     view.exitFocus();
   }, [isActive, recorder.stopAll, screen.stop]);
@@ -199,7 +205,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
       {deviceType() === "mobile" && !landscape && (
         <HintBar storageKey="rotate-hint-closed">Phone ko sideways karein for best view.</HintBar>
       )}
-      {isLive && !canCaptureScreen() && (
+      {isLive && !canCaptureScreen() && deviceType() !== "mobile" && (
         <HintBar storageKey="share-hint-closed">Is browser par screen share support nahi hai. Chrome ya Edge desktop par try karein.</HintBar>
       )}
       {isHost && !isEnded && <InviteBar onInvite={actions.invite} onCopy={copyInvite} />}
@@ -212,6 +218,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
           <span>{notice}</span> <button className="btn small" type="button" onClick={() => setNotice("")}>OK</button>
         </p>
       )}
+      {screen.fileShare && <PhoneShareBar share={screen.fileShare} isPlaying={screen.isPlaying} onStop={screen.stop} />}
       <div className="room-body">
         <Stage
           stageRef={stageRef}
@@ -221,6 +228,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
           note={overlay ? "" : stageNote({ isHost, phase, status, isSharing: screenTile?.isLocal })}
           overlay={showCallEnded ? null : overlay}
           onRequest={actions.requestAccess}
+          sound={sound}
           onSpotlight={spotlight.toggle}
           onHostMute={isHost ? actions.setHostMuted : null}
         />
@@ -238,6 +246,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
               members={isLive ? meeting.members : []}
               invites={meeting.invites}
               ended={isEnded}
+              sound={sound}
               onCopy={copyInvite}
               onRevoke={actions.revoke}
             >
@@ -251,7 +260,8 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
         />
       </div>
       {showCallEnded && <CallEnded roomId={roomId} isRecorderBusy={recorder.recording} />}
-      <Controls isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} landscape={landscape} fit={fit} onFit={setFit} onPreview={() => setIsPreviewOpen(true)} />
+      <Controls isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} landscape={landscape} fit={fit} onFit={setFit} onPreview={() => setIsPreviewOpen(true)} onPhoneShare={() => setIsShareOpen(true)} />
+      {isShareOpen && canShare && <PhoneShareDialog screen={screen} onClose={() => setIsShareOpen(false)} />}
       {isPreviewOpen && (
         <PreviewModal studio={studio} placeholders={buildPlaceholders(meeting)} onClose={() => setIsPreviewOpen(false)} />
       )}

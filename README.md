@@ -70,9 +70,10 @@ Press **Full screen** on any tile (a corner icon on small tiles) to see that per
 ### Spotlight and screen share
 
 - **Spotlight** (on every tile) makes one person large and moves the others to a strip. It is personal: only your own view changes. **Unspotlight** goes back to the grid.
+- **Sound on / Sound off** (on every other person's tile) turns that person's sound off for you only. The **People** tab also has a volume slider for each person; on iPhone use the phone's volume buttons instead. Recordings always keep everyone at full volume.
 - **Share screen:** one person at a time. Everyone else sees the screen large, with "<Name> is sharing their screen", and the presenter's camera stays in the strip. The presenter sees the normal grid. The grid returns when sharing stops.
 - **Full screen** above the shared screen works on desktop and mobile. On iPhone it fills the page instead of using the browser's full screen mode.
-- **Sharing from a phone:** the **Share screen** button also appears on phones whose browser supports it. According to MDN (checked December 2026), that is Safari on iOS 27 or later. Chrome, Firefox and Samsung Internet on Android do not support it, so there the button is hidden and a short message appears. Those phones can still watch a shared screen.
+- **Sharing from a phone:** **Share** offers photos or screenshots (with Back and Next) and a video with its sound. **Whole screen** also appears if the iPhone's browser supports screen capture. Android browsers do not let websites capture the screen; for that, join from a computer.
 - **Screen audio** is sent when the browser offers it: in Chrome and Edge, share a tab and tick the audio option.
 
 ## Noise reduction
@@ -104,7 +105,7 @@ Only the interviewer can record. Everyone else sees a "being recorded" notice.
 3. Recording starts after about 2 seconds, once the picture has reached full size. Keep the tab active and do not resize the window.
 4. Press **Stop** at the top, or stop sharing from the browser's own bar. The file is saved and the normal screen returns.
 
-- **Sound:** the tab's sound (everyone else) plus your own microphone. If tab audio is off, the app mixes everyone's voices directly, so nobody is missing.
+- **Sound:** the tab's sound (everyone else) plus your own microphone. If tab audio is off, or the interviewer turned someone down for themselves, the app mixes everyone's voices directly, so nobody is missing.
 - **What is in the video:** exactly what the interviewer sees, including the interviewer's own spotlight. In Chrome and Edge 132 or later, the Stop button, toolbar and warnings are on screen but not in the video. In other browsers, anything shown over the videos is recorded too.
 - **Not available while recording:** the buttons on the tiles (mute, spotlight, full screen).
 - **Size:** 1920x1080 on most laptops, slightly smaller in some window shapes.
@@ -160,7 +161,7 @@ What this cannot prevent: someone who has an invite link and extracts the host p
 
 - **Free PeerJS server:** used to connect people, without any uptime guarantee. After that, media and chat go directly between browsers.
 - **TURN server:** `openrelay.metered.ca` was not working when tested on 30 December 2026. Without TURN, some office and mobile networks cannot connect. Put your own server in `ICE` in `src/config.js` and build again.
-- **Mobile screen share:** not possible in Android browsers; see "Spotlight and screen share".
+- **Mobile screen share:** live capture of the whole screen is not possible in Android browsers; photos, screenshots and videos can be shared instead; see "Spotlight and screen share".
 - **Recordings are saved locally,** on the interviewer's computer only, and stay in browser memory until they are stopped. If the tab crashes, the recording is lost. Use Chrome or Edge. Some players show the wrong length for `.webm` files.
 - **Allow several downloads:** the first time both files are saved, the browser may ask for permission. Choose Allow.
 - **Upload speed:** everyone sends video directly to everyone else. Cameras are sent at 720p, up to 2.5 Mbps to each person, so with 4 people everyone needs up to 7.5 Mbps upload. With 5 or 6 people, cameras are sent at 360p, about 3 Mbps in total. The presenter needs more.
