@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import CallEnded from "./CallEnded.jsx";
 import CaptureBar from "./CaptureBar.jsx";
 import Controls from "./Controls.jsx";
 import HintBar from "./HintBar.jsx";
@@ -184,6 +185,8 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
 
   const overlay = overlayFor({ isHost, phase, reason: meeting.reason, status, mediaError: media.error });
 
+  const showCallEnded = isHost && status === "ended";
+
   return (
     <div className={`room ${view.focus ? "focus" : ""} ${isCapturing ? "capturing" : ""}`} ref={roomRef}>
       <TopBar
@@ -216,7 +219,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
           tiles={tiles}
           mainId={mainId}
           note={overlay ? "" : stageNote({ isHost, phase, status, isSharing: screenTile?.isLocal })}
-          overlay={overlay}
+          overlay={showCallEnded ? null : overlay}
           onRequest={actions.requestAccess}
           onSpotlight={spotlight.toggle}
           onHostMute={isHost ? actions.setHostMuted : null}
@@ -247,6 +250,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
           }
         />
       </div>
+      {showCallEnded && <CallEnded roomId={roomId} isRecorderBusy={recorder.recording} />}
       <Controls isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} landscape={landscape} fit={fit} onFit={setFit} onPreview={() => setIsPreviewOpen(true)} />
       {isPreviewOpen && (
         <PreviewModal studio={studio} placeholders={buildPlaceholders(meeting)} onClose={() => setIsPreviewOpen(false)} />

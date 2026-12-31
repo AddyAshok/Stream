@@ -1,4 +1,5 @@
 import { RECORDING } from "../config.js";
+import { keepRecording } from "../editor/recordings.js";
 import { downloadBlob, fileStamp } from "./utils.js";
 
 // H.264 + AAC first: YouTube, Instagram and phones all play it.
@@ -36,7 +37,11 @@ export function createFormatRecorder({ format, source, audioTrack, onStop, onErr
     source.stop();
     const type = mimeType.split(";")[0];
     const name = `${FILE_PREFIX[format]}-${fileStamp(new Date(startedAt))}.${type.split("/")[1]}`;
-    if (chunks.length) downloadBlob(new Blob(chunks, { type }), name);
+    if (chunks.length) {
+      const blob = new Blob(chunks, { type });
+      downloadBlob(blob, name);
+      keepRecording(blob, name, format); // a copy for the editor after the call
+    }
     onStop();
   };
 

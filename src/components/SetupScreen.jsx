@@ -28,6 +28,7 @@ export default function SetupScreen({ heading, hint, buttonText, notice, default
         />
         <button className="btn primary" type="submit" disabled={!trimmed}>{buttonText}</button>
         <p className="hint">{hint}</p>
+        {onLogout && <a className="btn link-button" href="?edit=list">Video editor</a>}
         {onLogout && <button className="btn" type="button" onClick={onLogout}>Logout</button>}
       </form>
     </main>

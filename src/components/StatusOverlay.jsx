@@ -25,17 +25,10 @@ const REASONS = {
   unsupported: { title: "Browser not supported", text: "Use a recent version of Chrome, Edge or Safari." },
 };
 
-const HOST_ENDED = {
-  title: "Interview ended",
-  text: "The meeting has ended and everyone has been disconnected.",
-  button: "Create new interview",
-  action: () => window.location.assign(window.location.pathname),
-};
-
 /** Kaunsa message dikhana hai; andar hone par null. */
 export function overlayFor({ isHost, phase, reason, status, mediaError }) {
   if (phase === "closed") return REASONS[reason] || REASONS.lost;
-  if (isHost && status === "ended") return HOST_ENDED;
+  if (isHost && status === "ended") return null; // CallEnded.jsx
   if (!isHost && PHASES[phase]) return PHASES[phase];
   if (mediaError) return { title: "Camera/mic did not start", text: mediaError, button: "Try again", action: reload };
   return null;

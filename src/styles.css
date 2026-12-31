@@ -65,6 +65,8 @@ input, textarea {
 .notice { color: var(--warn); }
 .app-title { font-size: 17px; font-weight: 700; }
 
+.link-button { text-align: center; text-decoration: none; }
+
 /* ---- Setup screen ---- */
 .setup { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
 .setup-card {
@@ -390,6 +392,10 @@ input, textarea {
 .fit-menu select { border: 0; background: none; color: inherit; font: inherit; }
 .fit-menu option { background: var(--raised); }
 .fit-menu:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- After the call ---- */
+.overlay.call-ended { position: fixed; z-index: 6; }
+.call-ended-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 
 /* ---- Focus mode: sirf videos, aur mouse/tap par floating toolbar ---- */
 .room.focus { height: 100dvh; }
