@@ -34,7 +34,7 @@ function focusStyles(tiles, mainId, { width, height }) {
 }
 
 /** All tiles stay in one container, so changing layout never restarts a video. */
-export default function Stage({ stageRef, captureBox, tiles, mainId, note, overlay, onRequest, sound, onSpotlight, onHostMute }) {
+export default function Stage({ stageRef, captureBox, tiles, mainId, note, overlay, onRequest, audio, onSpotlight, onHostMute }) {
   const areaRef = useRef(null);
   const size = useElementSize(areaRef);
   const styles = mainId ? focusStyles(tiles, mainId, size) : gridStyles(tiles, size);
@@ -44,7 +44,7 @@ export default function Stage({ stageRef, captureBox, tiles, mainId, note, overl
       {note && !captureBox && <p className="stage-note" role="status">{note}</p>}
       <div className="tiles" ref={areaRef} style={styles.container}>
         {tiles.map((tile, i) => {
-          const shared = { tile, style: styles.tiles[i], isMain: tile.id === mainId, sound: sound.soundOf(tile.id), onSound: tile.isLocal ? null : sound.toggle };
+          const shared = { tile, style: styles.tiles[i], isMain: tile.id === mainId, audio };
           if (tile.isScreen) return <ScreenTile key={tile.id} {...shared} />;
           return (
             <VideoTile

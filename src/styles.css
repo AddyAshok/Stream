@@ -311,10 +311,6 @@ input, textarea {
 .person { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .person .hint { display: block; }
 
-.person-sound { display: flex; align-items: center; gap: 6px; }
-.person-sound input { width: 84px; padding: 0; accent-color: var(--accent); }
-.person-sound .btn { display: flex; align-items: center; min-height: 32px; padding: 2px 8px; }
-.person-sound .btn span { display: none; }
 
 .recording-options { display: grid; gap: 8px; }
 .recording-options label:not(.check) { color: var(--muted); font-size: 14px; }
@@ -361,7 +357,28 @@ input, textarea {
 .share-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .share-buttons strong { width: 100%; font-size: 14px; }
 
+/* ---- Audio menu: what I hear ---- */
+.audio-menu { position: fixed; z-index: 10; overflow-y: auto; display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 30px rgb(0 0 0 / 0.5); animation: audio-menu-in 0.15s ease-out; }
+@keyframes audio-menu-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .audio-menu { animation: none; } }
+.audio-menu h2 { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.audio-menu .hint { margin: 0; font-size: 13px; }
+.audio-switches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.audio-switches .btn, .audio-person .btn { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.audio-menu kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font-size: 11px; }
+.audio-slider { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.audio-slider input { flex: 1; min-width: 0; padding: 0; accent-color: var(--accent); }
+.audio-slider output { width: 28px; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.audio-person { display: flex; align-items: center; gap: 8px; }
+.audio-person .person { flex: 0 1 90px; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.audio-person .btn { min-height: 34px; padding: 2px 9px; }
+.audio-device { display: flex; gap: 6px; width: 100%; min-height: 36px; align-items: center; padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.audio-device:hover, .audio-device[aria-checked="true"] { background: var(--raised); }
+.audio-device span { flex: none; width: 16px; color: var(--accent); }
+
 /* ---- Controls ---- */
+.audio-button.off .icon { display: block; } /* the slashed speaker shows on laptops too */
+.controls .audio-button.off { display: inline-flex; align-items: center; gap: 6px; }
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -372,7 +389,7 @@ input, textarea {
   background: var(--surface);
 }
 
-.controls .icon { display: none; } /* phones only, see below */
+.controls .btn:not(.audio-button.off) .icon { display: none; } /* phones only, see below */
 .fit-menu { position: relative; }
 .fit-menu select { border: 0; background: none; color: inherit; font: inherit; }
 .fit-menu option { background: var(--raised); }
@@ -454,11 +471,11 @@ input, textarea {
     bottom: 0;
     z-index: 3;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(43px, 1fr));
     gap: 6px;
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
   }
-  .controls .btn {
+  .controls .btn, .controls .audio-button.off {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -470,7 +487,7 @@ input, textarea {
     font-size: 0; /* hides the full text but keeps it for screen readers */
   }
   .controls .btn::after { content: attr(data-short); content: attr(data-short) / ""; font-size: 11px; line-height: 1.2; white-space: nowrap; }
-  .controls .icon { display: block; width: 22px; height: 22px; }
+  .controls .btn.btn.btn .icon.icon { display: block; width: 22px; height: 22px; }
   .controls .rec { display: none; }
   .fit-menu select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
   .room.focus .controls { width: calc(100% - 24px); }
@@ -481,5 +498,5 @@ input, textarea {
   .room { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   .controls { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-block: 4px; }
   .controls .btn { min-height: 42px; gap: 1px; }
-  .controls .icon { width: 18px; height: 18px; }
+  .controls .btn.btn.btn .icon.icon { width: 18px; height: 18px; }
 }

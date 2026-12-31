@@ -70,7 +70,7 @@ Press **Full screen** on any tile (a corner icon on small tiles) to see that per
 ### Spotlight and screen share
 
 - **Spotlight** (on every tile) makes one person large and moves the others to a strip. It is personal: only your own view changes. **Unspotlight** goes back to the grid.
-- **Sound on / Sound off** (on every other person's tile) turns that person's sound off for you only. The **People** tab also has a volume slider for each person; on iPhone use the phone's volume buttons instead. Recordings always keep everyone at full volume.
+- **Audio** (in the toolbar) changes only what you hear: speaker, volume for everyone and for each person, **Mute all** (key M) and **Silent** (key S). The speaker icon on a tile mutes that person for you. The speaker and the main volume are remembered in this browser; the rest resets when the call ends. Recordings always keep everyone at full volume. Where the browser cannot choose the speaker, a note is shown instead.
 - **Share screen:** one person at a time. Everyone else sees the screen large, with "<Name> is sharing their screen", and the presenter's camera stays in the strip. The presenter sees the normal grid. The grid returns when sharing stops.
 - **Full screen** above the shared screen works on desktop and mobile. On iPhone it fills the page instead of using the browser's full screen mode.
 - **Sharing from a phone:** **Share** offers photos or screenshots (with Back and Next) and a video with its sound. **Whole screen** also appears if the iPhone's browser supports screen capture. Android browsers do not let websites capture the screen; for that, join from a computer.
@@ -216,6 +216,7 @@ src/
   editor/engine/mixer.js     mixes the sound, for the preview and the export
   editor/engine/editor.worker.js  reads files and exports, off the page
   editor/recordings.js       keeps a copy of call recordings for the editor
+  lib/callAudio.js           plays everyone's sound (volume, mute, speaker)
   lib/tabCapture.js          16:9 recording: captures the videos in this tab
   lib/formatRecorder.js      one recording: MediaRecorder and download
 ```

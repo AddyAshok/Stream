@@ -1,7 +1,7 @@
 import { canCaptureScreen, deviceType } from "../lib/device.js";
 import ControlButton from "./ControlButton.jsx";
 import {
-  CameraIcon, CameraOffIcon, ExitFullScreenIcon, FullScreenIcon, HideIcon, LeaveIcon, MicIcon, MicOffIcon, PhoneIcon, ShareIcon, StartIcon,
+  CameraIcon, CameraOffIcon, ExitFullScreenIcon, FullScreenIcon, HideIcon, LeaveIcon, MicIcon, MicOffIcon, PhoneIcon, ShareIcon, SoundIcon, SoundOffIcon, StartIcon,
 } from "./Icons.jsx";
 import RecordButtons from "./RecordButtons.jsx";
 
@@ -34,10 +34,11 @@ function MeetingButton({ status, ready, actions }) {
 }
 
 /** Control bar. Focus mode mein yahi floating toolbar ban jata hai. */
-export default function Controls({ isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave, landscape, fit, onFit, onPreview, onPhoneShare }) {
+export default function Controls({ audio, audioButtonRef, isAudioOpen, onAudio, isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave, landscape, fit, onFit, onPreview, onPhoneShare }) {
   const sharing = Boolean(screen.screenStream);
   const { actions, status } = meeting;
   const disabled = !media.stream;
+  const audioState = audio.isSilent ? "Silent" : audio.isAllMuted ? "Muted for me" : "Audio";
   const isPhone = deviceType() === "mobile";
   const confirmLeave = () => window.confirm("Are you sure you want to leave the meeting?") && actions.leave();
 
@@ -54,6 +55,19 @@ export default function Controls({ isHost, meeting, media, screen, recorder, vie
         onClick={media.toggleMic}
       />
       <Toggle icon={media.camOn ? CameraIcon : CameraOffIcon} short="Camera" on={!media.camOn} tone="off" onText="Turn on camera" offText="Turn off camera" disabled={disabled} onClick={media.toggleCam} />
+      <ControlButton
+        ref={audioButtonRef}
+        icon={audio.isSilent || audio.isAllMuted ? SoundOffIcon : SoundIcon}
+        short={audio.isSilent ? "Silent" : audio.isAllMuted ? "Muted" : "Audio"}
+        className={audio.isSilent || audio.isAllMuted ? "off audio-button" : "audio-button"}
+        aria-label={`Audio controls${audioState === "Audio" ? "" : `: ${audioState}`}`}
+        aria-haspopup="dialog"
+        aria-expanded={isAudioOpen}
+        disabled={!audio.hasRemote && !isAudioOpen}
+        onClick={onAudio}
+      >
+        {audioState}
+      </ControlButton>
       {(canCaptureScreen() || isPhone) && (
         <Toggle icon={ShareIcon} short={sharing ? "Stop" : "Share"} on={sharing} onText="Stop sharing" offText={isPhone ? "Share" : "Share screen"} disabled={!sharing && !canShare} onClick={sharing ? screen.stop : isPhone ? onPhoneShare : screen.start} />
       )}

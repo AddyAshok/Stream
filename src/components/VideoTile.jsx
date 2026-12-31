@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ExitFullScreenIcon, FullScreenIcon, MicIcon, MicOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
-import SoundButton from "./SoundButton.jsx";
+import { ExitFullScreenIcon, FullScreenIcon, MicIcon, MicOffIcon, SoundIcon, SoundOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
 import { useFullView } from "../hooks/useFullView.js";
 import { tileLook } from "../lib/tileLook.js";
 import { themeStyle } from "../lib/tileThemes.js";
@@ -9,8 +8,9 @@ import { themeStyle } from "../lib/tileThemes.js";
 const CAN_BLUR = Boolean(window.CSS?.supports?.("filter", "blur(1px)"));
 
 /** Host mute, personal sound, personal spotlight and personal full screen. The text is hidden on small tiles, the icon stays. */
-function TileActions({ tile, sound, onSound, isMain, isFull, onSpotlight, onHostMute, onFullScreen }) {
+function TileActions({ tile, audio, isMain, isFull, onSpotlight, onHostMute, onFullScreen }) {
   const { id, name, hostMuted } = tile;
+  const isOff = audio.isSilent || audio.isAllMuted || audio.isOff(id);
   return (
     <div className="tile-actions">
       {onHostMute && (
@@ -24,7 +24,18 @@ function TileActions({ tile, sound, onSound, isMain, isFull, onSpotlight, onHost
           <span>{hostMuted ? "Unmute" : "Mute"}</span>
         </button>
       )}
-      {onSound && <SoundButton name={name} isOff={sound.isOff} onClick={() => onSound(id)} />}
+      {!tile.isLocal && (
+        <button
+          className={`btn small icon-only ${isOff ? "off" : ""}`}
+          type="button"
+          aria-label={`${isOff ? "Unmute" : "Mute"} ${name}, only for you`}
+          title={isOff ? "Unmute for me" : "Mute for me"}
+          disabled={audio.isSilent || audio.isAllMuted}
+          onClick={() => audio.togglePerson(id, name)}
+        >
+          {isOff ? <SoundOffIcon /> : <SoundIcon />}
+        </button>
+      )}
       {onSpotlight && !isFull && (
         <button
           className={`btn small ${isMain ? "active" : ""}`}
@@ -45,11 +56,12 @@ function TileActions({ tile, sound, onSound, isMain, isFull, onSpotlight, onHost
 }
 
 /** One person: 16:9 tile with name badge, mic state and actions. */
-export default function VideoTile({ tile, style, isMain, sound, onSound, onSpotlight, onHostMute }) {
+export default function VideoTile({ tile, style, isMain, audio, onSpotlight, onHostMute }) {
   const { stream, name, micOn, videoOn, hostMuted, isLocal, mirrored } = tile;
   const tileRef = useRef(null);
   const { isFull, isCovering, toggle } = useFullView(tileRef);
   const videoRef = useRef(null);
+  const volume = audio.tileVolume(tile.id); // 0 while lib/callAudio.js plays the sound
   const backgroundRef = useRef(null);
   const [size, setSize] = useState(null);
   const look = tileLook(tile, size, CAN_BLUR);
@@ -63,8 +75,8 @@ export default function VideoTile({ tile, style, isMain, sound, onSound, onSpotl
     if (hasBackground) backgroundRef.current.srcObject = stream;
   }, [hasBackground, stream]);
   useEffect(() => {
-    videoRef.current.volume = sound.volume;
-  }, [sound.volume]);
+    videoRef.current.volume = volume;
+  }, [volume]);
   const mirror = mirrored ? "mirrored" : "";
 
   return (
@@ -85,14 +97,14 @@ export default function VideoTile({ tile, style, isMain, sound, onSound, onSpotl
           autoPlay
           playsInline
           className={`tile-video ${mirror}`}
-          muted={isLocal || hostMuted || sound.isOff}
+          muted={isLocal || hostMuted || !volume}
           onLoadedMetadata={readSize}
           onResize={readSize}
         />
       </div>
       {!stream && !isLocal && <p className="tile-placeholder" role="status">Connecting...</p>}
       {stream && !videoOn && <p className="tile-placeholder">Camera is off</p>}
-      <TileActions tile={tile} sound={sound} onSound={onSound} isMain={isMain} isFull={isFull} onSpotlight={onSpotlight} onHostMute={onHostMute} onFullScreen={toggle} />
+      <TileActions tile={tile} audio={audio} isMain={isMain} isFull={isFull} onSpotlight={onSpotlight} onHostMute={onHostMute} onFullScreen={toggle} />
       <p className="tile-badge">
         {!micOn && (
           <span className="tile-muted"><MicOffIcon /><span>{hostMuted ? "Muted by interviewer" : "Mic off"}</span></span>
