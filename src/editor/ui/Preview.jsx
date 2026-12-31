@@ -33,7 +33,7 @@ const PhoneOverlay = ({ format }) => (
   </div>
 );
 
-export default function Preview({ player, project, time, isPlaying, selected, onSelect, edit }) {
+export default function Preview({ player, project, time, isPlaying, selected, onSelect, edit, overlay }) {
   const canvasRef = useRef(null);
   const areaRef = useRef(null);
   const [area, setArea] = useState({ width: 0, height: 0 });
@@ -92,6 +92,7 @@ export default function Preview({ player, project, time, isPlaying, selected, on
       <div className="preview-area" ref={areaRef}>
         <div className={`preview-frame ${showPhone ? "phone" : ""}`} style={{ width: height * ratio, height }}>
           <canvas ref={canvasRef} width={Math.round(format.width * small)} height={Math.round(format.height * small)} aria-label={STR.preview.videoPreviewAt(formatTime(time), selected ? STR.preview.selected(selected.type) : "")} role="img" onPointerDown={handlePointerDown} />
+          {overlay}
           <Guides format={format} project={project} time={time} isOn={guides && !showPhone} />
           {showPhone && <PhoneOverlay format={format} />}
         </div>

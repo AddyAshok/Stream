@@ -17,6 +17,7 @@ import { FORMATS, MODES } from "./engine/presets.js";
 import { itemEnd, sourceLength } from "./engine/time.js";
 import { createWorkerClient } from "./engine/workerClient.js";
 import { dropOldRecordings, roomRecordings } from "./recordings.js";
+import { ExportReactions, PreviewReactions, RightTabs, TimelineReactions, useReactions, useReactionSounds } from "../features/editor-reactions/index.jsx";
 import { useMedia } from "./useMedia.js";
 import { useProject } from "./useProject.js";
 import { STR } from "../strings.js";
@@ -31,7 +32,8 @@ const SHORTCUTS = [
 function Editor({ initial }) {
   const [notice, setNotice] = useState("");
   const showError = useCallback((text) => setNotice(text), []);
-  const { project, edit, undo, redo, save, saveState, canUndo, canRedo } = useProject(initial, showError);
+  const reactions = useReactions({ initial }); // own list, own undo; the clips never see it
+  const { project, edit, undo, redo, save, saveState, canUndo, canRedo } = useProject(initial, showError, reactions.saved);
   const [selectedId, setSelectedId] = useState("");
   const [time, setTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -39,6 +41,17 @@ function Editor({ initial }) {
   const [snap, setSnap] = useState(true);
   const [dialog, setDialog] = useState("");
   const [task, setTask] = useState(null); // a long job that can be stopped: { label, progress, abort }
+
+  useReactionSounds({ list: reactions.list, time, isPlaying, isOn: reactions.hasPreviewSound });
+  const { close: closeReactions, open: openReactions } = reactions;
+  useEffect(() => {
+    if (selectedId) closeReactions(); // a clip was selected: show its settings, as always
+  }, [selectedId, closeReactions]);
+  /** id: a reaction, or null to keep the one just added. */
+  const showReactions = (id = "") => {
+    setSelectedId("");
+    if (id !== null) openReactions(id);
+  };
 
   // One worker for live sound, one for slow work, so playing never waits.
   const clients = useMemo(() => [createWorkerClient(), createWorkerClient()], []);
@@ -258,9 +271,9 @@ function Editor({ initial }) {
       ))}
       <div className="editor-main">
         <Panels project={project} time={time} edit={edit} insert={insert} insertAll={insertAll} library={library} addToTimeline={addToTimeline} onImport={importFiles} onDelete={(m) => library.remove(m).catch((err) => showError(err.message))} onCaptions={makeCaptions} onMusic={addMusic} isBusy={jobs.length > 0} onError={showError} onNotice={setNotice} />
-        <Preview player={player} project={project} time={time} isPlaying={isPlaying} selected={selected} onSelect={setSelectedId} edit={edit} />
+        <Preview player={player} project={project} time={time} isPlaying={isPlaying} selected={selected} onSelect={setSelectedId} edit={edit} overlay={<PreviewReactions reactions={reactions} time={time} />} />
         <section className="panel-box inspector-box" aria-label={STR.editorPage.clipSettings}>
-          <div className="panel-body"><Inspector item={selected} project={project} time={time} edit={edit} media={media} onLut={(file) => library.add(file)} onCutOut={cutOut} onTrackFace={trackFace} /></div>
+          <RightTabs reactions={reactions} onOpen={() => showReactions()} project={project} player={player} length={projectLength(project)} fps={fps} clipSettings={<Inspector item={selected} project={project} time={time} edit={edit} media={media} onLut={(file) => library.add(file)} onCutOut={cutOut} onTrackFace={trackFace} />} />
         </section>
       </div>
       <div className="timeline-tools" role="group" aria-label={STR.editorPage.timelineTools}>
@@ -283,8 +296,8 @@ function Editor({ initial }) {
           <button className="btn small" type="button" aria-label={STR.editorPage.zoomIn} onClick={() => zoom(1.3)}>+</button>
         </span>
       </div>
-      <Timeline project={project} media={media} time={time} scale={scale} snap={snap} selectedId={selectedId} onSelect={setSelectedId} onSeek={player.seek} edit={edit} />
-      {dialog === "export" && <ExportDialog project={project} client={clients[1]} onClose={() => setDialog("")} />}
+      <Timeline project={project} media={media} time={time} scale={scale} snap={snap} selectedId={selectedId} onSelect={setSelectedId} onSeek={player.seek} edit={edit} extraTrack={(width) => <TimelineReactions reactions={reactions} width={width} scale={scale} time={time} length={projectLength(project)} fps={fps} onSelect={showReactions} />} />
+      {dialog === "export" && <ExportDialog project={project} client={clients[1]} onClose={() => setDialog("")} extraOptions={<ExportReactions reactions={reactions} />} extraArgs={reactions.exportArgs} />}
       {dialog === "thumbnail" && <ThumbnailDialog project={project} player={player} startTime={Math.min(time, Math.max(0, projectLength(project) - 0.1))} onClose={() => setDialog("")} onError={showError} />}
       {dialog === "keys" && <Dialog title={STR.editorPage.keyboardShortcuts} onClose={() => setDialog("")}><dl className="shortcuts">{SHORTCUTS.map(([k, what]) => <div key={k}><dt>{k}</dt><dd>{what}</dd></div>)}</dl></Dialog>}
     </div>

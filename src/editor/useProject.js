@@ -5,14 +5,18 @@ import { STR } from "../strings.js";
 const STEPS = 100;
 const SAVE_AFTER = 2000;
 
-/** The project with undo, redo and autosave. */
-export function useProject(initial, onError) {
+/**
+ * The project with undo, redo and autosave.
+ * extra: fields that are saved with the project but have their own history (see features/editor-reactions).
+ */
+export function useProject(initial, onError, extra) {
   const [history, setHistory] = useState({ past: [], present: initial, future: [], key: "" });
   const [saveState, setSaveState] = useState("saved");
   const project = history.present;
-  const saved = useRef(initial);
-  const latest = useRef(project);
-  latest.current = project;
+  const saved = useRef({ project: initial, extra });
+  const latest = useRef({ project, extra });
+  if (latest.current.project !== project || latest.current.extra !== extra) latest.current = { project, extra };
+  const isSaved = (now) => now.project === saved.current.project && now.extra === saved.current.extra;
 
   /** change(project) returns the new project. The same key in a row (a drag, a slider) is one undo step. */
   const edit = useCallback((change, key = "") => {
@@ -28,10 +32,10 @@ export function useProject(initial, onError) {
 
   const save = useCallback(async () => {
     const now = latest.current;
-    if (now === saved.current) return;
+    if (isSaved(now)) return;
     setSaveState("saving");
     try {
-      await saveProject(now);
+      await saveProject({ ...now.project, ...now.extra });
       saved.current = now;
       setSaveState(latest.current === now ? "saved" : "unsaved");
     } catch (err) {
@@ -41,11 +45,11 @@ export function useProject(initial, onError) {
   }, [onError]);
 
   useEffect(() => {
-    if (project === saved.current) return;
+    if (isSaved({ project, extra })) return;
     setSaveState("unsaved");
     const id = setTimeout(save, SAVE_AFTER);
     return () => clearTimeout(id);
-  }, [project, save]);
+  }, [project, extra, save]);
   useEffect(() => {
     const leave = () => document.visibilityState === "hidden" && save();
     document.addEventListener("visibilitychange", leave);

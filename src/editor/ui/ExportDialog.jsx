@@ -62,7 +62,7 @@ function checks(project, plan, sound) {
 
 const ICONS = { ok: "✓", warn: "!", wait: "…" };
 
-export default function ExportDialog({ project, client, onClose }) {
+export default function ExportDialog({ project, client, onClose, extraOptions, extraArgs }) {
   const plan = exportPlan(project);
   const [sound, setSound] = useState(null);
   const [job, setJob] = useState(null); // { progress, label } | { error } | { files }
@@ -89,6 +89,7 @@ export default function ExportDialog({ project, client, onClose }) {
         const result = await client.call("exportVideo", {
           project, ...part, width: plan.width, height: plan.height, fps: plan.fps, videoBitrate: plan.videoBitrate, audioBitrate: plan.audioBitrate,
           name: `export-${i}.mp4`, // replaced by the next export, so old ones do not fill the disk
+          ...extraArgs,
         }, { onProgress: show, signal: abort.current.signal });
         const blob = await mediaFile(result);
         const clean = project.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "video";
@@ -110,6 +111,7 @@ export default function ExportDialog({ project, client, onClose }) {
         {checks(project, plan, sound).map(({ state, text }) => <li key={text} className={state}><b aria-label={{ ok: STR.exportDialog.good, warn: STR.exportDialog.warning, wait: STR.exportDialog.working }[state]}>{ICONS[state]}</b> {text}</li>)}
       </ul>
       <p className="hint">{STR.exportDialog.mp4H264} {plan.videoBitrate / 1e6} {STR.exportDialog.mbpsVideoAac} {plan.audioBitrate / 1000} {STR.exportDialog.kbpsSoundAbout} {Math.max(1, Math.round(((plan.videoBitrate + plan.audioBitrate) * plan.length) / 8e6))} {STR.exportDialog.mb}</p>
+      {!isBusy && extraOptions}
       {isBusy && (
         <div role="status">
           <progress max="1" value={job.progress} aria-label={STR.exportDialog.exportProgress} /> <p>{Math.round(job.progress * 100)}% - {job.label}</p>

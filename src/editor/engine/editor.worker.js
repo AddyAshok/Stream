@@ -7,6 +7,8 @@ import { LEVEL_RATE, createMixer } from "./mixer.js";
 import { projectLength } from "./model.js";
 import { AUDIO } from "./presets.js";
 import { STR } from "../../strings.js";
+import { drawReactions } from "../../features/editor-reactions/catalog.js";
+import { mixReactionSounds } from "../../features/editor-reactions/tones.js";
 
 /** Everything slow runs here, so the editor stays quick: reading files, mixing sound and exporting. */
 const library = new Map(); // media id -> { blob, duration, hasAudio, levels, noise, lut, mask }
@@ -134,7 +136,7 @@ async function loadAssets(project) {
 }
 
 /** Renders [from, to) of the project to one MP4 (H.264 + AAC). */
-async function exportVideo({ project, name, width, height, fps, videoBitrate, audioBitrate, from, to }, id, progress) {
+async function exportVideo({ project, name, width, height, fps, videoBitrate, audioBitrate, from, to, reactions, reactionSounds }, id, progress) {
   const end = Math.min(to, projectLength(project));
   if (end <= from) throw new Error(STR.editorworker.theTimelineIsEmpty);
   if (!globalThis.VideoEncoder) throw new Error(STR.editorworker.thisBrowserCannotExportVideo);
@@ -174,6 +176,7 @@ async function exportVideo({ project, name, width, height, fps, videoBitrate, au
       if (sent <= (i / fps) * RATE && sent < samples) {
         const count = Math.min(RATE, samples - sent);
         const sound = await render(project, base + sent, count);
+        if (reactions && reactionSounds) mixReactionSounds(sound, reactions, base + sent, RATE, 10 ** (gain / 20));
         limit(sound);
         after.add(sound);
         const data = new Float32Array(count * 2);
@@ -199,6 +202,7 @@ async function exportVideo({ project, name, width, height, fps, videoBitrate, au
         await reader.close();
       }
       drawProject(ctx, project, time, frames, assets);
+      if (reactions) drawReactions(ctx, reactions, time);
       await video.add(i / fps, 1 / fps);
       if (i % 5 === 0) progress(0.08 + (0.92 * i) / total, STR.editorworker.makingTheVideo);
     }

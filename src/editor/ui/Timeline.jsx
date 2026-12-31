@@ -50,7 +50,7 @@ function Clip({ item, media, scale, isSelected, onSelect, onDrag }) {
   );
 }
 
-export default function Timeline({ project, media, time, scale, snap, selectedId, onSelect, onSeek, edit }) {
+export default function Timeline({ project, media, time, scale, snap, selectedId, onSelect, onSeek, edit, extraTrack }) {
   const scroller = useRef(null);
   const drags = useRef(0);
   const [snapLine, setSnapLine] = useState(null);
@@ -145,6 +145,7 @@ export default function Timeline({ project, media, time, scale, snap, selectedId
             </div>
           </div>
         ))}
+        {extraTrack?.(width)}
         {snapLine !== null && <div className="snap-line" style={{ left: LABELS + snapLine * scale }} />}
         <div className="playhead" style={{ left: LABELS + time * scale }} />
       </div>
