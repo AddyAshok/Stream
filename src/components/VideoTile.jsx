@@ -55,7 +55,7 @@ function TileActions({ tile, audio, isMain, isFull, onSpotlight, onHostMute, onF
         {isFull ? <ExitFullScreenIcon /> : <FullScreenIcon />}
         <span>{isFull ? STR.common.exitFullScreen : STR.common.fullScreen}</span>
       </button>
-      {onMenu && !isFull && <button className="btn small icon-only" type="button" aria-haspopup="menu" aria-label={`Layout of ${name}`} title="Size and hide" onClick={(e) => onMenu(tile, e.currentTarget)}><MoreIcon /></button>}
+      {onMenu && !isFull && <button className="btn small icon-only tile-menu" type="button" aria-haspopup="menu" aria-label={`Layout of ${name}`} title="Size and hide" onClick={(e) => onMenu(tile, e.currentTarget, onFullScreen)}><MoreIcon /></button>}
     </div>
   );
 }

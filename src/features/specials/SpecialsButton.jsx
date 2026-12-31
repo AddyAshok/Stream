@@ -9,8 +9,8 @@ function SpecialsPopup({ anchor, disabled, onSend, onClose }) {
   const ref = useRef(null);
   const { place, close, onKeyDown } = usePopup({ ref, anchor, onClose });
   return (
-    <div ref={ref} className={css.popup} style={place} role="dialog" aria-labelledby="specials-title" onKeyDown={onKeyDown}>
-      <header className={css.header}>
+    <div ref={ref} className={`${css.popup} sheet`} style={place} role="dialog" aria-labelledby="specials-title" onKeyDown={onKeyDown}>
+      <header className={`${css.header} sheet-header`}>
         <h2 id="specials-title">Host Specials</h2>
         <button className="btn small" type="button" aria-label="Close Host Specials" onClick={close}>X</button>
       </header>
@@ -26,7 +26,7 @@ function SpecialsPopup({ anchor, disabled, onSend, onClose }) {
           </div>
         </section>
       ))}
-      <p className="hint">Hold Shift to send several.</p>
+      <p className="hint keyboard-only">Hold Shift to send several.</p>
     </div>
   );
 }

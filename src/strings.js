@@ -456,6 +456,8 @@ export const STR = {
     anotherAppIsUsingThe: "Another app is using the mic. You can listen. To speak, close that app and press the mic button.",
     thisBrowserCannotUseThe: "This browser cannot use the mic. You can listen. To speak, open the link in Chrome or Safari.",
     theMicNeedsASecure: "The mic needs a secure link. You can listen. To speak, open the link that starts with https://",
+    theMicIsWaiting: "The mic is waiting for your permission. Tap Allow in your browser.",
+    theMicStopped: "The mic stopped. Press the mic button to turn it on again.",
     cameraIsBlocked: "Camera is blocked.",
     noCameraFound: "No camera found.",
     anotherAppIsUsingThe2: "Another app is using the camera.",

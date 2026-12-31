@@ -64,3 +64,12 @@
 .percent { display: inline-flex; align-items: center; gap: 2px; }
 .percent input { width: 58px; min-height: 0; padding: 5px 4px 5px 8px; font-size: 14px; }
 .limit { align-self: center; color: var(--warn); font-size: 14px; font-weight: 600; }
+
+/* Fingers need more room than a mouse. */
+@media (max-width: 759px), (max-height: 480px), (pointer: coarse) {
+  .vertical { width: 32px; margin-left: -16px; }
+  .horizontal { height: 32px; margin-top: -16px; }
+  .menu button { min-height: 48px; }
+  .percent input { width: 66px; min-height: 44px; }
+  .row select { min-height: 44px; }
+}

@@ -8,7 +8,7 @@ function RecordButton({ format, recorder, disabled }) {
   return (
     <ControlButton
       icon={isOn ? StopIcon : RecordIcon}
-      short={isOn ? formatDuration(recorder.seconds(format)) : format}
+      short={isOn ? formatDuration(recorder.seconds(format)) : `Rec ${format}`}
       className={isOn ? "off" : ""}
       disabled={disabled}
       onClick={() => (isOn ? recorder.stop(format) : recorder.start([format]))}
@@ -28,7 +28,7 @@ export default function RecordButtons({ recorder, isLive, canPreview, onPreview 
       {recorder.recording ? (
         <ControlButton icon={StopIcon} short={STR.recordButtons.stopAll} className="off" onClick={recorder.stopAll}>{STR.recordButtons.stopAll}</ControlButton>
       ) : (
-        <ControlButton icon={RecordIcon} short={STR.recordButtons.both} disabled={disabled} onClick={() => recorder.start(["16:9", "9:16"])}>{STR.recordButtons.recordBoth}</ControlButton>
+        <ControlButton icon={RecordIcon} short="Rec both" disabled={disabled} onClick={() => recorder.start(["16:9", "9:16"])}>{STR.recordButtons.recordBoth}</ControlButton>
       )}
       <ControlButton icon={PreviewIcon} short={STR.common.preview} disabled={!canPreview} onClick={onPreview}>{STR.common.preview}</ControlButton>
     </>

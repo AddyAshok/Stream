@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MEDIA_CONSTRAINTS } from "../config.js";
 import { createBlankTracks } from "../lib/blankTracks.js";
+import { isHandheld } from "../lib/device.js";
 import { logJoin } from "../lib/joinLog.js";
 import { createMicProcessor } from "../lib/micProcessor.js";
 import { STR } from "../strings.js";
@@ -11,7 +12,11 @@ const MIC_TEXT = {
   busy: STR.useLocalMedia.anotherAppIsUsingThe,
   unsupported: STR.useLocalMedia.thisBrowserCannotUseThe,
   insecure: STR.useLocalMedia.theMicNeedsASecure,
+  waiting: STR.useLocalMedia.theMicIsWaiting,
+  stopped: STR.useLocalMedia.theMicStopped,
 };
+const NO_ANSWER_MS = 6000; // phones: some in-app browsers never answer the question
+const PAUSED_CHECK_MS = 700;
 const CAMERA_TEXT = {
   blocked: STR.useLocalMedia.cameraIsBlocked,
   missing: STR.useLocalMedia.noCameraFound,
@@ -19,6 +24,17 @@ const CAMERA_TEXT = {
   unsupported: STR.useLocalMedia.thisBrowserCannotUseThe2,
   insecure: STR.useLocalMedia.theCameraNeedsALink,
 };
+
+/** Phones may refuse the detailed request, so they get a second, simple one. */
+async function openDevice(constraints) {
+  try {
+    return await navigator.mediaDevices.getUserMedia(constraints);
+  } catch (err) {
+    const isRefused = ["NotAllowedError", "SecurityError", "NotFoundError"].includes(err.name);
+    if (isRefused || !constraints.audio || !isHandheld()) throw err;
+    return navigator.mediaDevices.getUserMedia({ audio: true });
+  }
+}
 
 function problemOf(err) {
   if (!window.isSecureContext) return "insecure";
@@ -49,6 +65,8 @@ export function useLocalMedia() {
   const [micWanted, setMicWanted] = useState(false);
   const [camWanted, setCamWanted] = useState(false);
   const [hostMuted, setHostMuted] = useState(false);
+  const [isMicPaused, setIsMicPaused] = useState(false); // by the phone, for example during a phone call
+  const [isAskingMic, setIsAskingMic] = useState(false);
   const session = useRef({ run: 0, pending: {}, tracks: [], blank: null });
 
   const { mic, cam } = tracks;
@@ -61,9 +79,12 @@ export function useLocalMedia() {
   /** kind: "mic" or "cam". Resolves to true when allowed. */
   async function ask(kind) {
     const { run } = session.current;
+    const isMic = kind === "mic";
+    if (isMic) setIsAskingMic(true);
+    const timer = isMic && isHandheld() && setTimeout(() => run === session.current.run && setProblems((old) => ({ ...old, mic: "waiting" })), NO_ANSWER_MS);
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("getUserMedia is missing");
-      const media = await navigator.mediaDevices.getUserMedia({
+      const media = await openDevice({
         audio: kind === "mic" && MEDIA_CONSTRAINTS.audio,
         video: kind === "cam" && MEDIA_CONSTRAINTS.video,
       });
@@ -78,7 +99,13 @@ export function useLocalMedia() {
       track.addEventListener("ended", () => {
         logJoin("permission", `${kind} stopped by the device or browser`);
         setTracks((old) => (old[kind] === track ? { ...old, [kind]: null } : old));
+        if (isMic && isHandheld() && session.current.micWanted) setProblems((old) => ({ ...old, mic: "stopped" }));
       });
+      if (isMic) {
+        setIsMicPaused(track.muted);
+        ["mute", "unmute"].forEach((name) => track.addEventListener(name, () => session.current.mic === track && setIsMicPaused(track.muted)));
+        session.current.mic = track;
+      }
       setTracks((old) => ({ ...old, [kind]: track }));
       setProblems((old) => ({ ...old, [kind]: "" }));
       logJoin("permission", `${kind} allowed`);
@@ -89,14 +116,32 @@ export function useLocalMedia() {
       logJoin("permission", `${kind}: ${problem} (${err.name}: ${err.message})`);
       setProblems((old) => ({ ...old, [kind]: problem }));
       return false;
+    } finally {
+      clearTimeout(timer);
+      if (isMic && run === session.current.run) setIsAskingMic(false);
     }
   }
 
   /** The browser asks one question at a time, so a second press waits for the same answer. */
   function askOnce(kind) {
     const { pending } = session.current;
-    pending[kind] ??= ask(kind).finally(() => delete pending[kind]);
+    // Phones: a question that was never answered must not hold back every later tap.
+    const isStuck = pending[kind] && isHandheld() && performance.now() - pending[kind].startedAt > NO_ANSWER_MS;
+    if (!pending[kind] || isStuck) {
+      const answer = ask(kind).finally(() => pending[kind] === answer && delete pending[kind]);
+      answer.startedAt = performance.now();
+      pending[kind] = answer;
+    }
     return pending[kind];
+  }
+
+  /** Phones: the mic is on, but the system gives no sound (after a phone call). Opens it again. */
+  async function reopenPausedMic(track) {
+    await new Promise((resolve) => setTimeout(resolve, PAUSED_CHECK_MS));
+    if (session.current.mic !== track || !track.muted) return;
+    track.stop();
+    setTracks((old) => ({ ...old, mic: null }));
+    await askOnce("mic");
   }
 
   function ready() {
@@ -115,9 +160,32 @@ export function useLocalMedia() {
     setProblems({});
     setMicWanted(false);
     setCamWanted(false);
+    setIsMicPaused(false);
+    setIsAskingMic(false);
   }
 
-  useEffect(() => (mic ? createMicProcessor(mic, setCleanMic) : undefined), [mic]);
+  // Phones send the mic directly: they clean the voice themselves, and pause Web Audio, which would be silence.
+  useEffect(() => (mic && !isHandheld() ? createMicProcessor(mic, setCleanMic) : undefined), [mic]);
+  useEffect(() => {
+    session.current.micWanted = micWanted;
+  }, [micWanted]);
+  // Allowed in the browser's settings meanwhile: the message goes away by itself.
+  const isMicBlocked = problems.mic === "blocked";
+  useEffect(() => {
+    if (!isMicBlocked || !isHandheld()) return;
+    let isGone = false;
+    const check = async () => {
+      const permission = await navigator.permissions?.query({ name: "microphone" }).catch(() => null);
+      if (!isGone && permission?.state === "granted") setProblems((old) => ({ ...old, mic: "" }));
+    };
+    document.addEventListener("visibilitychange", check);
+    const timer = setInterval(check, 2000);
+    return () => {
+      isGone = true;
+      document.removeEventListener("visibilitychange", check);
+      clearInterval(timer);
+    };
+  }, [isMicBlocked]);
   useEffect(() => () => setCleanMic(null), [mic]);
   useEffect(() => {
     if (mic) mic.enabled = micOn;
@@ -134,6 +202,8 @@ export function useLocalMedia() {
     problems,
     micOn,
     camOn,
+    /** For the phone's mic button: "on", "off", "asking", "paused", "muted" by the interviewer, or the problem. */
+    micStatus: hostMuted ? "muted" : micOn ? (isMicPaused ? "paused" : "on") : isAskingMic ? "asking" : (!mic && problems.mic) || "off",
     hostMuted,
     setHostMuted,
     /** A participant pressed Join: asks for the mic, which stays off. Ends after the answer, whatever it is. */
@@ -147,8 +217,10 @@ export function useLocalMedia() {
     stop,
     async toggleMic() {
       if (hostMuted) return;
-      if (mic) setMicWanted((on) => !on);
-      else if (await askOnce("mic")) setMicWanted(true);
+      if (mic) {
+        setMicWanted((on) => !on);
+        if (!micWanted && mic.muted && isHandheld()) reopenPausedMic(mic);
+      } else if (await askOnce("mic")) setMicWanted(true);
     },
     async toggleCam() {
       if (cam) setCamWanted((on) => !on);

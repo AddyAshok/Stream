@@ -1,0 +1,113 @@
+/*
+ * Phones and tablets only. Loaded after styles.css; nothing here applies on a computer with a mouse
+ * in a normal window. The limits are the same as in useScreen.js.
+ */
+.sheet-close { display: none; }
+.mic-help { display: grid; gap: 10px; text-align: left; }
+.mic-help h2 { font-size: 18px; }
+.mic-help ol { display: grid; gap: 6px; margin: 0; padding-left: 22px; }
+.mic-help .hint { overflow-wrap: anywhere; }
+
+/* ---- Touch screens: large enough to tap, and one button per tile with everything in its menu ---- */
+@media (max-width: 759px), (max-height: 480px), (pointer: coarse) {
+  .btn.btn, .tabs button { min-height: 44px; }
+  .btn.small { min-width: 44px; }
+  input:not([type="range"], [type="checkbox"], [type="radio"], .sr-only), select { min-height: 44px; }
+  .check { min-height: 44px; }
+  .check input { width: 22px; height: 22px; }
+  input[type="range"] { min-height: 44px; }
+  .hint, .audio-menu .hint, .hint-bar { font-size: 14px; }
+  .tile:not(:fullscreen, .covering) > .tile-actions:has(.tile-menu) > .btn:not(.tile-menu) { display: none; }
+  .tile > .tile-actions .btn.tile-menu { justify-content: center; width: 44px; min-height: 44px; padding: 0; }
+  /* No hover on touch screens: the menu button is always there. */
+  .tile:not(:hover) > .tile-actions:has(.tile-menu):not(:focus-within) { opacity: 1; }
+  .room.ui-hidden .tile:not(:hover) > .tile-actions:has(.tile-menu):not(:focus-within) { opacity: 0; }
+  .keyboard-only, .audio-menu kbd { display: none; }
+  .audio-person .btn, .audio-device { min-height: 44px; }
+}
+
+/* ---- Phones ---- */
+@media (max-width: 759px), (max-height: 480px) {
+  html:has(.room) { overflow-x: clip; }
+  .topbar { min-height: calc(45px + env(safe-area-inset-top)); padding-block: calc(0px + env(safe-area-inset-top)) 0; } /* as high as its Invite button, so nothing moves when that appears */
+  /* Everything fits the screen: --bars comes from useStageHeight.js, and chat is a sheet. */
+  .stage { height: calc(100dvh - var(--bars, 200px)); }
+  .banner.notice-bar { flex-wrap: nowrap; padding: 4px 12px; font-size: 14px; line-height: 1.35; text-align: left; }
+  .banner.notice-bar span { flex: 1; }
+
+  /* The bar: mic, camera, share, react, chat, more, leave. */
+  .controls.phone-bar { grid-template-columns: repeat(7, minmax(44px, 1fr)); grid-auto-flow: row; grid-auto-columns: auto; gap: 3px; padding-inline: 5px; }
+  .phone-bar .btn.btn { min-width: 0; }
+  .phone-bar .btn.device.on { box-shadow: 0 0 0 1px var(--solid), 0 0 8px var(--solid); }
+
+  /* Sheets: full width from the bottom, scrolling inside. !important: the popups set their place in style="". */
+  .sheet.sheet.sheet, .more-sheet {
+    position: fixed;
+    inset: auto 0 0 !important;
+    width: 100% !important;
+    max-width: none;
+    height: auto;
+    max-height: 85dvh !important;
+    margin: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .sheet:not(dialog) { padding: 0 14px calc(14px + env(safe-area-inset-bottom)); }
+  .preview-modal.sheet { padding: 0 14px calc(14px + env(safe-area-inset-bottom)); }
+  /* The title and X stay in sight while the rest scrolls. */
+  .sheet .sheet-header, .more-sheet .sheet-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 8px 0; background: var(--surface); }
+  .sheet .sheet-header h2, .more-sheet .sheet-header h2 { margin: 0; color: var(--text); font-size: 17px; }
+  dialog.sheet:not(.preview-modal) .sheet-header { margin-top: -18px; }
+  .sheet[open], .sheet[role], .more-sheet:not([hidden]) { animation: sheet-in 0.18s ease-out; }
+  .preview-modal .share-dialog > .btn { min-height: 48px; }
+
+  .more-sheet { z-index: 5; padding: 0 12px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); box-shadow: 0 -8px 30px rgb(0 0 0 / 0.5); }
+  .more-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+  .more-items .btn.btn { min-height: 60px; }
+  .more-items .btn::after { font-size: 13px !important; }
+  .controls .more-sheet .btn.close { display: block; min-width: 44px; min-height: 44px; padding: 4px 12px; font-size: 14px; }
+  .controls .more-sheet .btn.close::after { content: none; }
+  /* Hide UI: the bar must not fade away under an open sheet. */
+  .room.focus .controls.idle:has(.more-sheet:not([hidden])) { opacity: 1; pointer-events: auto; }
+
+  /* Chat, People and Notes. */
+  .sidebar.as-sheet { display: none; }
+  .sidebar.as-sheet.open, .room.focus .sidebar.as-sheet.open {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    display: flex;
+    height: min(72dvh, 560px);
+    padding-bottom: env(safe-area-inset-bottom);
+    overflow: hidden;
+    border-top: 1px solid var(--line);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 30px rgb(0 0 0 / 0.5);
+    animation: sheet-in 0.18s ease-out;
+  }
+  .tabs .sheet-close { display: block; flex: 0 0 52px; color: var(--text); }
+  /* React: only the emojis, so the faces stay in sight. */
+  .sidebar.as-sheet.open:has(#panel-chat:not([hidden]) [data-mode="react"]) { height: auto; }
+  .sidebar.as-sheet:has(#panel-chat:not([hidden]) [data-mode="react"]) :is(.chat-list, .chat-form) { display: none; }
+}
+@keyframes sheet-in { from { opacity: 0; transform: translateY(24px); } }
+@media (prefers-reduced-motion: reduce) { .sheet, .more-sheet, .sidebar.as-sheet { animation: none !important; } }
+
+/* Small phones: seven buttons of 44px still fit into 320px. */
+@media (max-width: 350px) {
+  .controls.phone-bar { gap: 1px; padding-inline: 2px; }
+  .controls.phone-bar > .btn::after { font-size: 10px; }
+}
+
+/* A phone on its side: little height, so the bars are as low as they can be. */
+@media (max-height: 480px) {
+
+  .stage { min-height: 120px; }
+  .controls.phone-bar { padding-block: 3px calc(3px + env(safe-area-inset-bottom)); }
+  .controls.phone-bar > .btn.btn { min-height: 44px; }
+  .sheet.sheet.sheet, .more-sheet { max-height: calc(100dvh - 8px) !important; }
+  .sidebar.as-sheet.open { height: calc(100dvh - 8px); }
+}

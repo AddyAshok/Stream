@@ -63,13 +63,26 @@ export function placeShares(rows, shares, box, gap) {
   return boxes;
 }
 
+/** Phones, four people or more: rows that make every tile nearly square, so the faces are as large as possible. */
+function phoneRows(count, width, height) {
+  const shape = (columns) => Math.abs(Math.log(width / columns / (height / Math.ceil(count / columns)) / 1.2));
+  const columns = Array.from({ length: count }, (_, i) => i + 1).reduce((a, b) => (shape(b) < shape(a) ? b : a));
+  return Array.from({ length: Math.ceil(count / columns) }, (_, r) => Array.from({ length: Math.min(columns, count - r * columns) }, (_, i) => r * columns + i));
+}
+
 /**
  * The grid of the call. shares: null for the normal layout, exactly as gridLayout gives it.
  * Own sizes use the area that the normal grid covers; isFull uses everything there is.
  * pairInset: two people's frames are this much smaller on every side. Three people always fill the
- * full height, and start and end at the same height as two.
+ * full height, and start and end at the same height as two. isPhone: only for the call on a phone's own
+ * screen, never for a recording: four people or more fill the whole area.
  */
-export function arrangeGrid(count, shares, isFull, width, height, gap, pairInset) {
+export function arrangeGrid(count, shares, isFull, width, height, gap, pairInset, isPhone = false) {
+  if (isPhone && count > 3 && width > 0 && height > 0) {
+    const rows = phoneRows(count, width, height);
+    const box = { x: gap, y: gap, width: Math.max(0, width - gap * 2), height: Math.max(0, height - gap * 2) };
+    return { rows, box, space: gap, tiles: placeShares(rows, shares || equalShares(count), box, gap) };
+  }
   const inset = count === 2 ? pairInset : 0;
   const { tiles: grid } = gridLayout(count, width, height, gap);
   const tiles = inset ? grid.map((t) => ({ ...t, x: t.x + inset, y: t.y + inset, width: Math.max(0, t.width - inset * 2), height: Math.max(0, t.height - inset * 2) })) : grid;

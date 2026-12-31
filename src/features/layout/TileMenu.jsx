@@ -1,10 +1,12 @@
 import { useRef } from "react";
 import { SIZES } from "./shares.js";
+import { useTouchLayout } from "../mobile/useScreen.js";
 import { usePopup } from "./usePopup.js";
 import css from "./layout.module.css";
 
-/** The menu of one tile. The host decides about the recording, a participant about their own view. */
-export default function TileMenu({ layout, tile, anchor, onClose }) {
+/** The menu of one tile. On touch screens it also has the tile's other buttons: actions, [{ label, run }]. The host decides about the recording, a participant about their own view. */
+export default function TileMenu({ layout, tile, anchor, onClose, actions }) {
+  const isTouch = useTouchLayout();
   const ref = useRef(null);
   const { place, close, onKeyDown } = usePopup({ ref, anchor, onClose });
   const isHidden = layout.isHidden(tile);
@@ -16,7 +18,9 @@ export default function TileMenu({ layout, tile, anchor, onClose }) {
   };
 
   return (
-    <div ref={ref} className={css.menu} style={place} role="menu" aria-label={`Layout of ${name}`} onKeyDown={onKeyDown}>
+    <div ref={ref} className={`${css.menu} sheet`} style={place} role="menu" aria-label={`Layout of ${name}`} onKeyDown={onKeyDown}>
+      {isTouch && <header className="sheet-header"><h2>{name}</h2><button className="btn small" type="button" aria-label="Close menu" onClick={close}>X</button></header>}
+      {isTouch && actions.map(({ label, run: action }) => <button key={label} type="button" role="menuitem" onClick={run(action)}><i />{label}</button>)}
       {layout.canResize && !tile.isScreen && Object.entries(SIZES).map(([id, label]) => (
         <button key={id} type="button" role="menuitemradio" aria-checked={size === id} onClick={run(() => layout.setSize(tile, id))}><i aria-hidden="true">{size === id && "✓"}</i>{label}</button>
       ))}

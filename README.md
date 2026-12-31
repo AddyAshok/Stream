@@ -94,7 +94,7 @@ The room and the 16:9 recording follow the same rules. All frames are the same s
 | 3 | Side by side, each a third of the width and as high as with 2 people (stacked on an upright phone, together filling the height); laptop video is cropped to fit |
 | 4 to 6 | Equal grid; an incomplete last row is centred |
 
-Laptop video fills its frame, cropped from the centre. On a phone screen everyone fits without scrolling, with chat below the videos. The 9:16 reel is always stacked.
+Laptop video fills its frame, cropped from the centre. On a phone screen everyone fits without scrolling; chat opens as a sheet from the bottom. The 9:16 reel is always stacked.
 
 ### Changing tile sizes and hiding tiles
 
@@ -141,7 +141,7 @@ Press **Full screen** on any tile (a corner icon on small tiles) to see that per
 
 ## Noise reduction
 
-Always on, with no setting. The browser's echo cancellation, noise suppression and automatic gain are requested for everyone. The app then removes low rumble (below about 100 Hz) and evens out loud and quiet voices. If a browser does not support part of this, it is skipped silently. **How well noise is removed depends on the browser and the device.** Headphones give the best result.
+Always on, with no setting. The browser's echo cancellation, noise suppression and automatic gain are requested for everyone. On computers, the app then removes low rumble (below about 100 Hz) and evens out loud and quiet voices. Phones and tablets send the mic directly: they clean the voice themselves, and pausing this step would make the person silent. If a browser does not support part of this, it is skipped silently. **How well noise is removed depends on the browser and the device.** Headphones give the best result.
 
 ## Recording: 16:9 and 9:16
 
@@ -201,6 +201,20 @@ The preview and the reel use the same layout code (`src/lib/drawLayout.js`), so 
 - **Instagram Reels (9:16 file):** send the file to your phone, open Instagram, tap **+ > Reel** and pick it. On a computer, use **Create** on instagram.com. Instagram may not accept WebM; convert it to MP4 first.
 - Get everyone's permission before publishing.
 - To capture with another screen recorder, press **Hide UI**. The buttons disappear when the mouse is still.
+
+## On phones and tablets
+
+The control bar has **Mic, Camera, Share, React, Chat, More** and **Leave**. **More** has the rest: Add person, Audio, Layout, recording,
+Preview, Hide UI, full screen and the phone fit mode. Every popup opens as a sheet from the bottom with an X. Each tile has one **...** button
+with mute, spotlight, full screen and layout. Tablets keep the computer's layout with larger buttons and the same **...** menu.
+
+The text under the mic shows its state: Mic on, Mic off, Allow mic, Blocked, Mic busy, Paused or Muted. If it does not work, a sheet
+explains why, with steps for that browser and **Try again**. WhatsApp, Instagram and similar apps often block the mic in their own browser;
+open the link in Chrome or Safari then.
+
+Four people or more fill the phone's screen (two by two when upright, side by side when turned). Recordings are not affected.
+
+The code is in `src/features/mobile/`: `mobile.css` has all the styles, `MicHelp.jsx` the steps, and `useScreen.js` decides what is a phone.
 
 ## Testing with a laptop and a phone
 

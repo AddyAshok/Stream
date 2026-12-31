@@ -34,6 +34,8 @@ import { useCaptureBox } from "../hooks/useCaptureBox.js";
 import { useKeepPlaying } from "../hooks/useKeepPlaying.js";
 import { useLandscape } from "../hooks/useLandscape.js";
 import { useLeaveWarning } from "../hooks/useLeaveWarning.js";
+import MicHelp from "../features/mobile/MicHelp.jsx";
+import { usePhoneLayout, useTouchLayout } from "../features/mobile/useScreen.js";
 import { mediaMessage } from "../hooks/useLocalMedia.js";
 import { useMemberLog } from "../hooks/useMemberLog.js";
 import { useMeeting } from "../hooks/useMeeting.js";
@@ -114,9 +116,25 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
     else if (isHost) media.skip(); // no permission question until a button is pressed; participants come from Lobby.jsx
   }, [isEnded, isHost]);
   const mediaText = mediaMessage(media.problems, true);
+  // Phones and tablets: the mic button itself opens the steps to fix a mic problem.
+  const isTouch = useTouchLayout();
+  const isPhoneView = usePhoneLayout();
+  const [isMicHelpOpen, setIsMicHelpOpen] = useState(false);
+  const isFirstProblem = useRef(true); // one from before joining was already explained there
+  const micProblem = media.problems.mic;
   useEffect(() => {
-    if (mediaText) setNotice(mediaText);
+    if (isTouch) setIsMicHelpOpen(Boolean(micProblem) && !isFirstProblem.current);
+    if (mediaText && !(isTouch && micProblem && !media.problems.cam)) setNotice(mediaText);
+    isFirstProblem.current = false;
   }, [media.problems, mediaText]);
+  const [isSheetOpen, setIsSheetOpen] = useState(false); // phones: chat, people and notes
+  const [askedMode, setAskedMode] = useState(null); // phones: { mode } from the React or Chat button
+  const [unread, setUnread] = useState(0);
+  const [isInviting, setIsInviting] = useState(false); // phones: the row to invite someone, during the call
+  const openChat = (mode) => () => {
+    setAskedMode({ mode });
+    setIsSheetOpen(true);
+  };
   const canShare = isLive && Boolean(media.stream);
   const [isShareOpen, setIsShareOpen] = useState(false); // phones: what to share
   const screen = useScreenShare({ canShare, onError: setNotice });
@@ -226,6 +244,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
 
   async function copyInvite(invite) {
     const link = inviteLink(roomId, invite.token);
+    setIsInviting(false);
     try {
       await navigator.clipboard.writeText(link);
       setNotice(STR.roomScreen.inviteLinkForCopiedSend(invite.name));
@@ -235,6 +254,21 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
   }
 
   const overlay = overlayFor({ isHost, phase, reason: meeting.reason, status, problem: meeting.problem, attempt: meeting.attempt, onRequest: actions.requestAccess, onRetry: actions.retry, onRejoin });
+
+  // Phones: once people are in the call, the videos get this space; "More" brings the row back.
+  const isCompact = isPhoneView && isLive && meeting.members.length > 1;
+  const hasInviteBar = !isCompact || isInviting;
+  const actionsOf = (tile) => {
+    if (tile.isScreen) return [];
+    const isMain = hasSpotlight && spotlight.spotlightId === tile.id;
+    const isOff = audio.isOff(tile.id);
+    return [
+      isHost && !tile.isLocal && { label: tile.hostMuted ? "Unmute for everyone" : "Mute for everyone", run: () => actions.setHostMuted(tile.id, !tile.hostMuted) },
+      !tile.isLocal && !audio.isSilent && !audio.isAllMuted && { label: isOff ? "Unmute for me" : "Mute for me", run: () => audio.togglePerson(tile.id, tile.name) },
+      layout.shown.length > 1 && { label: isMain ? "Remove spotlight" : "Spotlight", run: () => spotlight.toggle(tile.id) },
+      { label: "Full screen", run: popup.onFullScreen },
+    ].filter(Boolean);
+  };
 
   const showCallEnded = isHost && status === "ended";
 
@@ -254,7 +288,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
       {isLive && !canShareWholeScreen() && deviceType() !== "mobile" && (
         <HintBar storageKey="share-hint-closed">{STR.roomScreen.thisBrowserDoesNotSupport}</HintBar>
       )}
-      {isHost && !isEnded && <InviteBar onInvite={actions.invite} onCopy={copyInvite} />}
+      {isHost && !isEnded && hasInviteBar && <InviteBar onInvite={actions.invite} onCopy={copyInvite} />}
       {capture && <CaptureBar capture={capture} recorder={recorder} isHidden={!capture.isClean && view.toolbarIdle} />}
       {slowNames.map((slowName) => <p key={slowName} className="banner slow-video" role="status">{STR.roomScreen.theVideoOf} {slowName} {STR.roomScreen.isSlow}</p>)}
       <RequestBar requests={meeting.requests} onApprove={actions.approve} onReject={actions.reject} />
@@ -271,7 +305,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
           captureBox={captureBox}
           layout={layout}
           canResize={isLive && (!isCapturing || Boolean(capture?.isClean))}
-          onMenu={isLive ? (tile, anchor) => setPopup((old) => (old?.anchor === anchor ? null : { tile, anchor })) : null}
+          onMenu={isLive ? (tile, anchor, onFullScreen) => setPopup((old) => (old?.anchor === anchor ? null : { tile, anchor, onFullScreen })) : null}
           tiles={layout.shown}
           mainIds={mainIds}
           note={overlay ? "" : stageNote({ isHost, phase, status, problem: meeting.problem })}
@@ -284,6 +318,10 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
           onHostMute={isHost ? actions.setHostMuted : null}
         />
         <Sidebar
+          isSheet={isPhoneView}
+          isOpen={isSheetOpen}
+          onClose={() => setIsSheetOpen(false)}
+          onUnread={setUnread}
           isHost={isHost}
           roomId={roomId}
           messages={messages}
@@ -291,6 +329,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
           onSend={sendChat}
           chatModes={
             <ChatModes
+              asked={askedMode}
               extraButton={isHost && <SpecialsButton disabled={phase !== "joined" || !isLive} onSend={actions.sendSpecial} />}
               canSend={phase === "joined" && isLive}
               onReact={actions.sendReaction}
@@ -328,13 +367,14 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
       </div>
       {showCallEnded && <CallEnded roomId={roomId} isRecorderBusy={recorder.recording} />}
       <HiddenTiles tiles={layout.hiddenTiles} audio={audio} isVisible={Boolean(capture?.isClean)} />
-      {menuTile && <TileMenu key={menuTile.id} layout={layout} tile={menuTile} anchor={popup.anchor} onClose={() => setPopup(null)} />}
+      {menuTile && <TileMenu key={menuTile.id} layout={layout} tile={menuTile} anchor={popup.anchor} actions={actionsOf(menuTile)} onClose={() => setPopup(null)} />}
       {popup && !popup.tile && isLive && <LayoutPanel layout={layout} room={meeting.layout} anchor={popup.anchor} onClose={() => setPopup(null)} />}
       <p className="sr-only" aria-live="polite">{layout.message}</p>
       <p className="sr-only" aria-live="polite">{audio.message}</p>
       {audio.needsTap && !isCapturing && <button className="btn primary enable-audio" type="button">{STR.roomScreen.tapToEnableAudio}</button>}
       {isDebugOpen && !isCapturing && <DebugPanel meeting={meeting} audio={audio} onClose={closeDebug} />}
-      <Controls isLayoutOpen={Boolean(popup && !popup.tile)} onLayout={(anchor) => setPopup((old) => (old && !old.tile ? null : { anchor }))} audio={audio} audioButtonRef={audioButtonRef} isAudioOpen={isAudioOpen} onAudio={() => setIsAudioOpen((open) => !open)} isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} color={people.find((t) => t.isLocal)?.color} landscape={landscape} fit={fit} onFit={setFit} onPreview={() => setIsPreviewOpen(true)} onPhoneShare={() => setIsShareOpen(true)} />
+      <Controls isLayoutOpen={Boolean(popup && !popup.tile)} onLayout={(anchor) => setPopup((old) => (old && !old.tile ? null : { anchor }))} audio={audio} audioButtonRef={audioButtonRef} isAudioOpen={isAudioOpen} onAudio={() => setIsAudioOpen((open) => !open)} isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} color={people.find((t) => t.isLocal)?.color} landscape={landscape} fit={fit} onFit={setFit} onPreview={() => setIsPreviewOpen(true)} onPhoneShare={() => setIsShareOpen(true)} onReact={openChat("react")} onChat={openChat("chat")} unread={unread} onInvite={isHost && isCompact ? () => setIsInviting((on) => !on) : null} />
+      {isMicHelpOpen && isTouch && micProblem && isActive && <MicHelp problem={micProblem} onRetry={media.toggleMic} onClose={() => setIsMicHelpOpen(false)} />}
       {isAudioOpen && isActive && !isCapturing && <AudioMenu audio={audio} anchorRef={audioButtonRef} onClose={() => setIsAudioOpen(false)} />}
       {isShareOpen && canShare && <PhoneShareDialog screen={screen} onClose={() => setIsShareOpen(false)} />}
       {isPreviewOpen && (

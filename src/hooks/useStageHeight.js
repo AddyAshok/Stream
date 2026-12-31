@@ -8,7 +8,7 @@ export function useStageHeight(roomRef) {
   useLayoutEffect(() => {
     const room = roomRef.current;
     function measure() {
-      const bars = [...room.children].filter((el) => !el.classList.contains("room-body"));
+      const bars = [...room.children].filter((el) => !el.classList.contains("room-body") && !["fixed", "absolute"].includes(getComputedStyle(el).position));
       room.style.setProperty("--bars", `${bars.reduce((sum, el) => sum + el.offsetHeight, 0)}px`);
     }
     measure();

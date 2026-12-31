@@ -17,8 +17,8 @@ export default function PreviewModal({ layout, studio, placeholders, onClose }) 
   }, []);
 
   return (
-    <dialog ref={dialogRef} className="preview-modal" aria-labelledby="preview-title" onClose={onClose}>
-      <header>
+    <dialog ref={dialogRef} className="preview-modal sheet" aria-labelledby="preview-title" onClose={onClose}>
+      <header className="sheet-header">
         <h2 id="preview-title">{STR.previewModal.recordingPreview}</h2>
         <button className="btn small" type="button" aria-label={STR.previewModal.closePreview} onClick={() => dialogRef.current.close()}>X</button>
       </header>

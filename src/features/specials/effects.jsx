@@ -42,11 +42,11 @@ function Rain({ box, count, slant, speed }) {
 }
 
 const FLASHES = [300, 1400];
-function Storm({ box, isCalm }) {
+function Storm({ box, isCalm, isLight }) {
   return (
     <>
       <div className={css.haze} />
-      <Rain box={box} count={isCalm ? 32 : 140} slant={0.55} speed={520} />
+      <Rain box={box} count={isCalm ? 32 : isLight ? 72 : 140} slant={0.55} speed={520} />
       {!isCalm && FLASHES.map((delay, i) => (
         <div key={delay}>
           <div className={css.flash} style={{ animationDelay: `${delay}ms` }} />
@@ -57,8 +57,8 @@ function Storm({ box, isCalm }) {
   );
 }
 
-/** One special, once on the whole stage. box: the stage on screen. */
-export function Effect({ special, box, isCalm }) {
+/** One special, once on the whole stage. box: the stage on screen. isCalm: reduced motion. isLight: fewer pieces, for phones. */
+export function Effect({ special, box, isCalm, isLight }) {
   const { id, kind, emoji, label } = special;
   const small = Math.min(box.width, box.height);
   const place = { left: box.left, top: box.top, width: box.width, height: box.height };
@@ -67,7 +67,7 @@ export function Effect({ special, box, isCalm }) {
   if (kind === "storm" || kind === "rain") {
     return (
       <div className={`${css.effect} ${css.weather} ${kind === "storm" ? css.isStorm : css.isRain}`} style={place}>
-        {kind === "storm" ? <Storm box={box} isCalm={isCalm} /> : <Rain box={box} count={isCalm ? 28 : 110} slant={0} speed={430} />}
+        {kind === "storm" ? <Storm box={box} isCalm={isCalm} isLight={isLight} /> : <Rain box={box} count={isCalm ? 28 : isLight ? 56 : 110} slant={0} speed={430} />}
       </div>
     );
   }
@@ -77,7 +77,7 @@ export function Effect({ special, box, isCalm }) {
       <div className={css.effect} style={place}>
         <div className={css.dancer} style={{ ...sized(size), width: size * 0.71 }}>
           <div className={css.sway}><Dancer isGirl={id === "dancegirl"} css={css} /></div>
-          <Companions symbols={["🎵", "✨", "🎶"]} count={isCalm ? 4 : 12} isWide />
+          <Companions symbols={["🎵", "✨", "🎶"]} count={isCalm ? 4 : isLight ? 6 : 12} isWide />
         </div>
       </div>
     );
@@ -88,7 +88,7 @@ export function Effect({ special, box, isCalm }) {
         <div className={css.emotion} style={sized(Math.max(90, Math.min(240, small * 0.45)))}>
           <Character emotion={id} />
           <small>{label}</small>
-          <Companions symbols={[emoji]} count={isCalm ? 3 : 10} />
+          <Companions symbols={[emoji]} count={isCalm ? 3 : isLight ? 5 : 10} />
         </div>
       </div>
     );

@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { createPortal } from "react-dom";
 import ResizeLayer from "../features/layout/ResizeLayer.jsx";
 import { arrangeGrid } from "../features/layout/shares.js";
+import { usePhoneLayout } from "../features/mobile/useScreen.js";
 import { useSpeaking } from "../hooks/useSpeaking.js";
 import { useElementSize } from "../hooks/useElementSize.js";
 import { sharersFirst } from "../lib/buildTiles.js";
@@ -31,8 +32,8 @@ function gridStyles(tiles, { width, height }) {
 }
 
 /** Three people, own sizes, or a recording without some people: exact boxes instead of the equal grid. */
-function ownStyles(tiles, { width, height }, { shares, isFull }) {
-  const { tiles: boxes } = arrangeGrid(tiles.length, shares, isFull, width, height, GAP, PAIR_SMALLER / 2);
+function ownStyles(tiles, { width, height }, { shares, isFull }, isPhone) {
+  const { tiles: boxes } = arrangeGrid(tiles.length, shares, isFull, width, height, GAP, PAIR_SMALLER / 2, isPhone);
   const place = (b) => ({ position: "absolute", left: b.x, top: b.y, width: b.width, height: b.height, aspectRatio: "auto" });
   return { container: {}, tiles: boxes.map(place) };
 }
@@ -52,8 +53,9 @@ function focusStyles(tiles, mainIds, { width, height }) {
 export default function Stage({ stageRef, captureBox, layout, canResize, onMenu, tiles, mainIds, note, isSharing, onStopSharing, overlay, audio, onSpotlight, onHostMute, badge }) {
   const areaRef = useRef(null);
   const size = useElementSize(areaRef);
+  const isPhone = usePhoneLayout();
   const speaking = useSpeaking(tiles);
-  const styles = mainIds.length ? focusStyles(tiles, mainIds, size) : tiles.length === 3 || (tiles.length > 1 && (layout.view.shares || layout.view.isFull)) ? ownStyles(tiles, size, layout.view) : gridStyles(tiles, size);
+  const styles = mainIds.length ? focusStyles(tiles, mainIds, size) : tiles.length === 3 || (isPhone && tiles.length > 3) || (tiles.length > 1 && (layout.view.shares || layout.view.isFull)) ? ownStyles(tiles, size, layout.view, isPhone) : gridStyles(tiles, size);
   // While the screen is recorded, the lines lie over the stage but not in it, so they are not in the video.
   const lines = canResize && !overlay && layout.canResize && <ResizeLayer layout={layout} size={size} gap={GAP} pairInset={PAIR_SMALLER / 2} style={captureBox && { ...captureBox, position: "fixed", inset: "auto", left: captureBox.left, top: captureBox.top, zIndex: 3 }} />;
 

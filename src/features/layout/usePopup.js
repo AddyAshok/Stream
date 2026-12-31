@@ -1,3 +1,4 @@
+import { isPhoneLayout } from "../mobile/useScreen.js";
 import { useEffect, useLayoutEffect, useState } from "react";
 
 /** A small window near a button: stays on screen, closes on Escape or a tap elsewhere, returns the focus. */
@@ -22,11 +23,14 @@ export function usePopup({ ref, anchor, onClose }) {
     const onPointerDown = (e) => {
       if (!ref.current?.contains(e.target) && !anchor.contains(e.target)) onClose();
     };
+    // On phones the browser's bars and the keyboard change the height: that is no reason to close.
+    const width = window.innerWidth;
+    const onResize = () => (!isPhoneLayout() || window.innerWidth !== width) && onClose();
     window.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("resize", onClose);
+    window.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("resize", onClose);
+      window.removeEventListener("resize", onResize);
     };
   }, [anchor]);
 

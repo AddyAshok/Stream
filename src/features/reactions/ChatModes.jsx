@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { isPhoneLayout } from "../mobile/useScreen.js";
 import { RecordedChat } from "./chatInRecording.jsx";
 import { chatText, EMOJIS, MIN_GAP_MS, onReaction } from "./reactions.js";
 import ReactionSettings from "./ReactionSettings.jsx";
@@ -8,6 +9,7 @@ import css from "./ChatModes.module.css";
 
 const FLOAT_MS = 3500;
 const MAX_FLOATING = 40;
+const MAX_FLOATING_PHONE = 12;
 const MODES = [["react", "React"], ["chat", "Chat"]];
 
 const SettingsIcon = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" /></svg>;
@@ -30,8 +32,12 @@ function startPlace() {
  * extraButton: the host's Specials button, or nothing.
  * isRecording: nobody sees or hears floating reactions. recordedChat: messages to show in a 16:9 recording.
  */
-export default function ChatModes({ canSend, onReact, onChat, volume, allowed, isRecording, recordedChat, onSettings, onBlock, extraButton }) {
+export default function ChatModes({ canSend, onReact, onChat, volume, allowed, isRecording, recordedChat, onSettings, onBlock, extraButton, asked }) {
   const [mode, setMode] = useState("chat");
+  // Phones: the React and Chat buttons of the control bar choose the mode.
+  useEffect(() => {
+    if (asked) setMode(asked.mode);
+  }, [asked]);
   const [floating, setFloating] = useState([]);
   const [room, setRoom] = useState(null);
   const rootRef = useRef(null);
@@ -67,7 +73,7 @@ export default function ChatModes({ canSend, onReact, onChat, volume, allowed, i
     const stop = onReaction((reaction) => {
       if (latest.current.isRecording) return;
       const id = nextId.current++;
-      setFloating((list) => [...list, { ...reaction, id, style: startPlace() }].slice(-MAX_FLOATING));
+      setFloating((list) => [...list, { ...reaction, id, style: startPlace() }].slice(isPhoneLayout() ? -MAX_FLOATING_PHONE : -MAX_FLOATING));
       playSound(reaction.emoji, latest.current.volume);
       const timer = setTimeout(() => {
         timers.delete(timer);
@@ -96,7 +102,7 @@ export default function ChatModes({ canSend, onReact, onChat, volume, allowed, i
   }, [room]);
 
   return (
-    <div className={css.modes} ref={rootRef}>
+    <div className={css.modes} ref={rootRef} data-mode={mode}>
       <div className={css.switch} role="group" aria-label="What an emoji does">
         {MODES.map(([id, label]) => (
           <button key={id} type="button" className={`btn small ${mode === id ? "active" : ""}`} aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>

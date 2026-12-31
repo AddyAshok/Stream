@@ -39,13 +39,13 @@ export default function ReactionSettings({ settings, onChange, onBlock, onClose 
   return (
     <dialog
       ref={dialogRef}
-      className={css.popup}
+      className={`${css.popup} sheet`}
       aria-labelledby="reaction-settings-title"
       onClose={onClose}
       onPointerDown={(e) => e.target === dialogRef.current && close()} // the dimmed area belongs to the dialog itself
     >
       <div className={css.body}>
-        <header className={css.header}>
+        <header className={`${css.header} sheet-header`}>
           <h2 id="reaction-settings-title">Reaction settings</h2>
           <span className={css.saved} role="status">{saved > 0 && "Saved"}</span>
           <button className="btn small" type="button" aria-label="Close reaction settings" onClick={close}>X</button>

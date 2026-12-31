@@ -77,3 +77,4 @@
   .floating, .banner, .emotion, .dancer, .companion { animation-name: show; }
   .sway, .armLeft, .armRight, .legLeft, .legRight, .head { animation: none; }
 }
+@media (max-width: 759px) { .item { font-size: 13px; } }

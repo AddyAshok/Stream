@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isPhoneLayout } from "../mobile/useScreen.js";
 import { Effect } from "./effects.jsx";
 import { playSpecialSound } from "./sounds.js";
 import { createSparks } from "./sparks.js";
@@ -61,13 +62,14 @@ export default function SpecialEffects({ hostId, volume, isPaused }) {
       if (now.isPaused || !sparksRef.current) return;
       const { kind, emoji, label, name } = special;
       const isCalm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const isLight = isPhoneLayout();
       const { target, box, hostBox } = lookAtStage(now.hostId);
       const id = count++;
       const isSame = (item) => item?.id === id;
       const isWeather = kind === "storm" || kind === "rain";
 
       // New weather takes the place of the old one: two storms at once are only gray.
-      setEffects((list) => [...list.filter((e) => !(isWeather && e.isWeather)), { id, special, box, isCalm, isWeather }].slice(-MAX_EFFECTS));
+      setEffects((list) => [...list.filter((e) => !(isWeather && e.isWeather)), { id, special, box, isCalm, isLight, isWeather }].slice(-MAX_EFFECTS));
       after(SHOWN_MS[kind], () => setEffects((list) => list.filter((e) => !isSame(e))));
       if (hostBox) {
         setGlow({ id, style: { left: hostBox.left, top: hostBox.top, width: hostBox.width, height: hostBox.height } });
@@ -78,7 +80,7 @@ export default function SpecialEffects({ hostId, volume, isPaused }) {
 
       playSpecialSound(special.id, now.volume);
       if (kind === "food" || kind === "badge") {
-        sparks.burst(isCalm ? 10 : special.isLarge ? 60 : 30, { layer: sparksRef.current, x: box.left + box.width / 2, y: box.top + box.height / 2, height: Math.min(box.height, box.width) });
+        sparks.burst(isCalm ? 10 : isLight ? 15 : special.isLarge ? 60 : 30, { layer: sparksRef.current, x: box.left + box.width / 2, y: box.top + box.height / 2, height: Math.min(box.height, box.width) });
       }
       if (isCalm) return;
       if (special.isShaking) shake(target);

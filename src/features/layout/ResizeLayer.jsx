@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { arrangeGrid, dividersOf, moveDivider } from "./shares.js";
+import { usePhoneLayout } from "../mobile/useScreen.js";
 import css from "./layout.module.css";
 
 const KEY_STEP = 0.02;
@@ -12,12 +13,13 @@ export default function ResizeLayer({ layout, size, gap, pairInset, style }) {
   const people = shown.filter((t) => !t.isScreen);
   const [note, setNote] = useState(null); // { limit }: a new object restarts the timer
   const drag = useRef(null);
+  const isPhone = usePhoneLayout();
   useEffect(() => {
     if (!note) return;
     const id = setTimeout(() => setNote(null), NOTE_MS);
     return () => clearTimeout(id);
   }, [note]);
-  const grid = arrangeGrid(people.length, view.shares, view.isFull, size.width, size.height, gap, pairInset);
+  const grid = arrangeGrid(people.length, view.shares, view.isFull, size.width, size.height, gap, pairInset, isPhone);
   const sumOf = (list) => list.reduce((total, i) => total + shares[i], 0);
   const names = (list) => list.map((i) => people[i].name).join(", ");
 

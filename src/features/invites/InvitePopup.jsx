@@ -101,9 +101,9 @@ export default function InvitePopup({ link, settings, onShare, onMode, onAllow, 
   const close = () => dialogRef.current.close();
 
   return (
-    <dialog ref={dialogRef} className={css.popup} aria-labelledby="invite-title" onClose={onClose} onPointerDown={(e) => e.target === dialogRef.current && close()}>
+    <dialog ref={dialogRef} className={`${css.popup} sheet`} aria-labelledby="invite-title" onClose={onClose} onPointerDown={(e) => e.target === dialogRef.current && close()}>
       <div className={css.body}>
-        <header className={css.header}>
+        <header className={`${css.header} sheet-header`}>
           <h2 id="invite-title">Invite people</h2>
           <button className="btn small" type="button" aria-label="Close invite" onClick={close}>X</button>
         </header>

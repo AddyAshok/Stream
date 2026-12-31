@@ -18,8 +18,8 @@ export function PhoneShareDialog({ screen, onClose }) {
   }
 
   return (
-    <dialog ref={ref} className="preview-modal share-dialog" aria-labelledby="share-title" onClose={onClose}>
-      <header>
+    <dialog ref={ref} className="preview-modal share-dialog sheet" aria-labelledby="share-title" onClose={onClose}>
+      <header className="sheet-header">
         <h2 id="share-title">{STR.phoneShare.shareWithEveryone}</h2>
         <button className="btn small" type="button" aria-label={STR.common.close} onClick={() => ref.current.close()}>X</button>
       </header>

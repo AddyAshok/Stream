@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
+import { isPhoneLayout, usePhoneLayout } from "../features/mobile/useScreen.js";
 import { SoundIcon, SoundOffIcon } from "./Icons.jsx";
 import { STR } from "../strings.js";
 
@@ -17,6 +18,7 @@ function VolumeSlider({ label, volume, disabled, onChange }) {
 /** What I hear: speaker, mute, silent and volumes. Opens above the toolbar button. */
 export default function AudioMenu({ audio, anchorRef, onClose }) {
   const ref = useRef(null);
+  const isSheet = usePhoneLayout();
   const place = useMemo(() => {
     const box = anchorRef.current.getBoundingClientRect();
     const width = Math.min(WIDTH, window.innerWidth - 16);
@@ -30,11 +32,13 @@ export default function AudioMenu({ audio, anchorRef, onClose }) {
     const onPointerDown = (e) => {
       if (!ref.current.contains(e.target) && !anchorRef.current?.contains(e.target)) onClose();
     };
+    const width = window.innerWidth;
+    const onResize = () => (!isPhoneLayout() || window.innerWidth !== width) && onClose();
     window.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("resize", onClose);
+    window.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("resize", onClose);
+      window.removeEventListener("resize", onResize);
     };
   }, []);
 
@@ -53,7 +57,8 @@ export default function AudioMenu({ audio, anchorRef, onClose }) {
 
   const isBlocked = audio.isSilent || !audio.hasRemote;
   return (
-    <div ref={ref} className="audio-menu" style={place} role="dialog" aria-label={STR.common.audio} onKeyDown={handleKeyDown}>
+    <div ref={ref} className="audio-menu sheet" style={place} role="dialog" aria-label={STR.common.audio} onKeyDown={handleKeyDown}>
+      {isSheet && <header className="sheet-header"><h2>{STR.common.audio}</h2><button className="btn small" type="button" aria-label="Close audio" onClick={onClose}>X</button></header>}
       <div className="audio-switches">
         <button className={`btn small ${audio.isAllMuted ? "off" : ""}`} type="button" aria-pressed={audio.isAllMuted} aria-keyshortcuts="m" aria-label={STR.audioMenu.muteAllIncomingAudioOnly} disabled={isBlocked} onClick={audio.toggleAll}>
           {audio.isAllMuted ? <SoundOffIcon /> : <SoundIcon />}{audio.isAllMuted ? STR.audioMenu.unmuteAll : STR.audioMenu.muteAll} <kbd>M</kbd>

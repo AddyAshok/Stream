@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { MicHelpSteps } from "../features/mobile/MicHelp.jsx";
+import { useTouchLayout } from "../features/mobile/useScreen.js";
 import { mediaMessage } from "../hooks/useLocalMedia.js";
 import { unlockCallAudio } from "../lib/callAudio.js";
 import { inAppBrowser } from "../lib/device.js";
@@ -37,6 +39,7 @@ export default function Lobby({ media, defaultName, onJoin }) {
   const trimmed = name.trim();
   const message = mediaMessage(media.problems, false);
   const { camOn, camTrack } = media;
+  const hasMicHelp = useTouchLayout() && Boolean(media.problems.mic);
 
   useEffect(() => {
     if (camOn) videoRef.current.srcObject = new MediaStream([camTrack]);
@@ -79,6 +82,7 @@ export default function Lobby({ media, defaultName, onJoin }) {
           <Toggle label={STR.common.camera} on={camOn} onIcon={CameraIcon} offIcon={CameraOffIcon} onClick={media.toggleCam} />
         </div>
         {message && <p className="notice" role="alert">{message}</p>}
+        {hasMicHelp && <MicHelpSteps problem={media.problems.mic} onRetry={media.toggleMic} />}
         {isAsking ? (
           <>
             <p role="status">{STR.lobby.yourBrowserIsAskingTo}</p>

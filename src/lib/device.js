@@ -11,6 +11,12 @@ export function deviceType() {
   return isTouch && Math.min(window.screen.width, window.screen.height) < 600 ? "mobile" : "desktop";
 }
 
+/** iPhone or iPad. A new iPad calls itself a Mac, but a Mac has no touch screen. */
+export const isAppleMobile = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+/** Phones and tablets, whatever the size of the window. */
+export const isHandheld = () => deviceType() === "mobile" || isAppleMobile() || /Android/i.test(navigator.userAgent);
+
 const IN_APP = [
   ["WhatsApp", /WhatsApp/i],
   ["Instagram", /Instagram/i],

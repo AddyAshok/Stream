@@ -33,8 +33,8 @@ export default function LayoutPanel({ layout, room, anchor, onClose }) {
   const { place, close, onKeyDown } = usePopup({ ref, anchor, onClose });
   const { isHost } = layout;
   return (
-    <div ref={ref} className={css.panel} style={place} role="dialog" aria-label="Layout" onKeyDown={onKeyDown}>
-      <header className={css.header}><h2>Layout</h2><button className="btn small" type="button" aria-label="Close layout" onClick={close}>X</button></header>
+    <div ref={ref} className={`${css.panel} sheet`} style={place} role="dialog" aria-label="Layout" onKeyDown={onKeyDown}>
+      <header className={`${css.header} sheet-header`}><h2>Layout</h2><button className="btn small" type="button" aria-label="Close layout" onClick={close}>X</button></header>
       <p className="hint">{isHost ? "What you see. The recordings use it too, until you change the 16:9 video below." : "Changes only what you see."}{layout.canResize ? " You can also drag the lines between the tiles." : ""}</p>
       {!layout.canResize && <p className="hint">Sizes can be changed when at least two people are in the normal grid, without spotlight or a shared screen.</p>}
       <ul className={css.list}>{layout.tiles.map((tile) => <Row key={tile.id} layout={layout} tile={tile} />)}</ul>
