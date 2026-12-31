@@ -1,0 +1,10 @@
+.popup { width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); }
+.popup::backdrop { background: rgb(0 0 0 / 0.65); }
+.body { display: grid; gap: 4px; padding: 18px; }
+.header { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.header h2 { flex: 1; font-size: 18px; }
+.saved { color: var(--accent); font-size: 14px; font-weight: 600; }
+.body h3 { margin-top: 10px; font-size: 15px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--line); }
+.row span { min-width: 0; overflow-wrap: anywhere; }
+.row button { flex: none; min-width: 84px; }

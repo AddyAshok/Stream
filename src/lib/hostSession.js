@@ -1,5 +1,6 @@
 import { JOIN_TIMEOUT_MS, MAX_CHAT_LENGTH, MAX_PARTICIPANTS } from "../config.js";
-import { isReaction, MIN_GAP_MS } from "../features/reactions/reactions.js";
+import { isEmojiMessage, isReaction } from "../features/reactions/reactions.js";
+import { createReactionRules } from "../features/reactions/rules.js";
 import { createMesh } from "./mesh.js";
 import { loadRoom, saveRoom } from "./roomStore.js";
 import { deviceType } from "./device.js";
@@ -58,6 +59,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   // ---- State ----
 
   const findInvite = (token) => room.invites.find((i) => i.token === token);
+  const reactions = createReactionRules(room, findInvite);
   const joined = () => [...clients].filter((c) => c.seq).sort((a, b) => a.seq - b.seq);
   const memberList = () => [
     self,
@@ -82,7 +84,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     };
     for (const c of clients) {
       // People in the lobby do not get the member list, so they cannot connect to anyone.
-      if (c.token) send(c, { ...meeting, members: c.seq ? members : [] });
+      if (c.token) send(c, { ...meeting, reactions: { ...reactions.allowedFor(c), isFloatingOff: !room.reactions.floating }, members: c.seq ? members : [] });
     }
     if (room.status === "ongoing" && self.ready) {
       mesh.sync(members, selfId);
@@ -96,6 +98,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       selfId,
       members,
       recording,
+      reactions: { ...reactions.forHost(self, joined()), isFloatingOff: !room.reactions.floating },
       invites: room.invites.map((invite) => {
         const client = [...clients].find((c) => c.token === invite.token);
         return { ...invite, state: client ? (client.seq ? "joined" : "lobby") : "offline" };
@@ -142,6 +145,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   }
 
   function relayChat(from, text) {
+    if (isEmojiMessage(text) && !reactions.accepts(from, "chat")) return;
     const message = {
       type: "chat",
       name: from.name,
@@ -154,8 +158,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
 
   /** An emoji over everyone's videos. The sender's own app already shows it. */
   function relayReaction(from, emoji) {
-    if (!isReaction(emoji) || Date.now() - (from.reactedAt || 0) < MIN_GAP_MS) return;
-    from.reactedAt = Date.now();
+    if (recording || !isReaction(emoji) || !reactions.accepts(from, "floating")) return;
     const message = { type: "reaction", name: from.name, emoji };
     joined().forEach((c) => c !== from && send(c, message));
     handlers.onReaction(message);
@@ -270,6 +273,17 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       const invite = findInvite(joined().find((c) => c.id === id)?.token);
       if (!invite) return;
       invite.hostMuted = on;
+      publish();
+    },
+    setReactionSettings(patch) {
+      reactions.change(patch);
+      publish();
+    },
+    /** Saved on the invite, like setHostMuted. */
+    setReactionsBlocked(id, on) {
+      const invite = findInvite(joined().find((c) => c.id === id)?.token);
+      if (!invite) return;
+      invite.reactionsBlocked = on;
       publish();
     },
     setMedia({ ready, mic, video, screen }) {

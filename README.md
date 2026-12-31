@@ -273,8 +273,10 @@ src/
 ## Reactions
 
 The Chat tab has two modes, for each person separately. In **React**, an emoji floats over everyone's videos with a short
-sound. In **Chat** (the default), it is sent as a normal chat message. Reactions are not part of recordings, and the
-host's app plays no reaction sound while it records 16:9. The code is in `src/features/reactions/`.
+sound. In **Chat** (the default), it is sent as a normal chat message. While the host records, nobody sees or hears floating
+reactions. The host's settings button (Chat tab) opens **Reaction settings**: turn either mode off, let only the host react,
+block single participants, and include the chat in recordings (normally off). The settings are saved with the room in the
+host's browser, and the host's app checks every reaction against them (at most one per person every 300 ms). The code is in `src/features/reactions/`.
 
 ## Channel badge
 

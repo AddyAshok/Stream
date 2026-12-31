@@ -13,13 +13,14 @@ const INITIAL = {
   selfId: "",
   members: [],
   recording: "", // "16:9", "9:16", "both" or nothing
+  reactions: { floating: true, chat: true }, // what I may send; see features/reactions/rules.js
   invites: [], // interviewer only
   requests: [], // interviewer only
 };
 
 const ACTIONS = [
   "start", "end", "invite", "revoke", "approve", "reject", "setHostMuted", "setRecording",
-  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "sendReaction", "setScreen", "replaceTrack", "getDecodedFrames", "getLinks",
+  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "sendReaction", "setReactionSettings", "setReactionsBlocked", "setScreen", "replaceTrack", "getDecodedFrames", "getLinks",
 ];
 
 /** Creates the session for the role and gives its state to React. */

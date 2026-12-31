@@ -1,3 +1,4 @@
+import { cleanAllowed } from "../features/reactions/rules.js";
 import { HOST_GRACE_MS, JOIN_ATTEMPTS, JOIN_TIMEOUT_MS, RETRY_MS } from "../config.js";
 import { createMesh } from "./mesh.js";
 import { deviceType } from "./device.js";
@@ -207,6 +208,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
         selfId,
         members: msg.members,
         recording: msg.recording || "",
+        reactions: cleanAllowed(msg.reactions),
       });
     } else if (msg.type === "denied") {
       clearInterval(graceTimer);

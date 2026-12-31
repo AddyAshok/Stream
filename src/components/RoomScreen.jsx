@@ -17,6 +17,8 @@ import Stage from "./Stage.jsx";
 import { overlayFor } from "./StatusOverlay.jsx";
 import TopBar from "./TopBar.jsx";
 import ChatModes from "../features/reactions/ChatModes.jsx";
+import { drawRecordedChat } from "../features/reactions/chatInRecording.jsx";
+import { isEmojiMessage } from "../features/reactions/reactions.js";
 import { useCallAudio } from "../hooks/useCallAudio.js";
 import { useCallTimer } from "../hooks/useCallTimer.js";
 import { useChannelBadge } from "../hooks/useChannelBadge.js";
@@ -131,9 +133,14 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
   const [isAudioOpen, setIsAudioOpen] = useState(false);
   const audioButtonRef = useRef(null);
   const soundOf = (list) => list.filter((t) => t.audioTrack && !t.hostMuted).map((t) => t.audioTrack);
+  const isChatRecorded = Boolean(meeting.reactions.settings?.chatInRecording); // the host's choice, normally off
+  function drawReel(ctx, format) {
+    studio.draw(ctx, format);
+    if (isChatRecorded) drawRecordedChat(ctx, messages);
+  }
   const recorder = useRecorder({
     getStage: () => stageRef.current,
-    draw: studio.draw,
+    draw: drawReel,
     quality: recordOptions.quality,
     reelLimit: recordOptions.reelLimit,
     audioTracks: soundOf(heard),
@@ -190,6 +197,8 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
   }, [isActive, recorder.stopAll, screen.stop]);
 
   function sendChat(text) {
+    // The host's app refuses it too; without this, I would see a message that nobody got.
+    if (isEmojiMessage(text) && !meeting.reactions.chat) return setNotice("Emoji in chat is off.");
     actions.sendChat(text);
     addMessage({ text, name, mine: true, time: new Date().toISOString() });
   }
@@ -260,6 +269,11 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
               canSend={phase === "joined" && isLive}
               onReact={actions.sendReaction}
               onChat={sendChat}
+              allowed={meeting.reactions}
+              isRecording={Boolean(meeting.recording) || isCapturing || recorder.recording}
+              recordedChat={isCapturing && isChatRecorded ? messages : null}
+              onSettings={actions.setReactionSettings}
+              onBlock={actions.setReactionsBlocked}
               // Silent while this tab is recorded: the recording contains the tab's sound.
               volume={isCapturing || audio.isSilent || audio.isAllMuted ? 0 : audio.volume ?? 1}
             />
