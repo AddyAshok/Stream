@@ -1,0 +1,26 @@
+.page { position: fixed; inset: 0; z-index: 10; overflow: auto; overscroll-behavior: contain; background: var(--bg); }
+.loading { padding: 40px; text-align: center; }
+.content { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 1280px; min-height: 100%; margin: 0 auto; padding: 14px 20px 28px; }
+.header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; width: 100%; }
+.header h1 { font-size: 20px; }
+.badge { padding: 3px 12px; border-radius: 99px; background: var(--danger); color: #fff; font-size: 14px; font-weight: 700; }
+.timer { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.start { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; max-width: 860px; margin: auto; text-align: center; }
+.start h2 { font-size: 20px; }
+/* The controls are always outside this box, so the camera can never cover them. */
+.picture { flex: none; width: min(100%, 52dvh * 16 / 9); aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #000; touch-action: none; }
+.picture.big { width: min(100%, 64dvh * 16 / 9); }
+.picture canvas, .picture video { display: block; width: 100%; height: 100%; }
+.ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--warn); border-radius: var(--radius); }
+.panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 26px; }
+.row, .choice { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.label { font-size: 14px; font-weight: 600; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.check .slider { width: 170px; }
+.style { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 26px; width: 100%; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.style legend { padding: 0 8px; font-weight: 700; }
+.level { display: flex; align-items: center; gap: 10px; }
+.meter { width: 150px; height: 10px; overflow: hidden; border-radius: 5px; background: var(--raised); }
+.meter span { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+.result { width: 100%; max-height: 56dvh; background: #000; }

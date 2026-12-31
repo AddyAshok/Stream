@@ -1,4 +1,5 @@
 import { useState } from "react";
+import RecordClass from "../features/class-recording/index.jsx";
 import { STR } from "../strings.js";
 
 /** Form that asks for a name, for the interviewer (create a room) and the candidate (join). */
@@ -28,6 +29,7 @@ export default function SetupScreen({ heading, hint, buttonText, notice, default
           required
         />
         <button className="btn primary" type="submit" disabled={!trimmed}>{buttonText}</button>
+        <RecordClass />
         <p className="hint">{hint}</p>
         {onLogout && <a className="btn link-button" href="?edit=list">{STR.common.videoEditor}</a>}
         {onLogout && <button className="btn" type="button" onClick={onLogout}>{STR.setupScreen.logout}</button>}

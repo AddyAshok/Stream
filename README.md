@@ -269,3 +269,14 @@ src/
   lib/tabCapture.js          16:9 recording: captures the videos in this tab
   lib/formatRecorder.js      one recording: MediaRecorder and download
 ```
+
+## Record class
+
+"Record class" on the start screen records your screen with your camera in a corner. It is separate from the interview room: all its code is in `src/features/class-recording/`, with its own streams, recorder and text.
+
+- Works in Chrome and Edge on a computer. Phones cannot share their screen from a browser.
+- The video is 1920x1080 WebM (VP9, 10 Mbps), or MP4 (H.264) if the browser can record it. It stays on this computer; download it before leaving the page.
+- Sound: your mic, plus the sound of the shared tab when you share a browser tab with tab audio on. The mic is off at the start; the app asks before it records without voice.
+- Before recording it checks the speed of the computer for a few seconds. A slow computer records in 1280x720 instead of freezing, and a message says so.
+- If the tab is closed during a class, "Record class" offers to restore it next time in the same browser.
+- To remove the button, build with `VITE_CLASS_RECORDING=off`.
