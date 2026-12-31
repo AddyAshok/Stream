@@ -319,6 +319,10 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       layout.setSizes(count, sizes);
       publish();
     },
+    setVideoFrame(count, frame) {
+      layout.setFrame(count, frame);
+      publish();
+    },
     setTileHidden(key, isHidden, name) {
       layout.setHidden(key, isHidden, name);
       publish();

@@ -1,4 +1,5 @@
 import { createId } from "../../lib/utils.js";
+import { cleanFrames } from "./frame.js";
 import { cleanSizes } from "./shares.js";
 
 const MAX_LOG = 200;
@@ -11,7 +12,7 @@ const cleanHidden = (hidden) => (Array.isArray(hidden) ? hidden.filter((key) => 
  */
 export function createLayoutRules(room) {
   const old = room.layout || {};
-  const layout = { sizes: cleanSizes(old.sizes), hidden: cleanHidden(old.hidden), hiddenAudio: old.hiddenAudio === true, shared: old.shared === true };
+  const layout = { sizes: cleanSizes(old.sizes), frames: cleanFrames(old.frames), hidden: cleanHidden(old.hidden), hiddenAudio: old.hiddenAudio === true, shared: old.shared === true };
   room.layout = layout;
   let log = [];
   return {
@@ -23,6 +24,13 @@ export function createLayoutRules(room) {
       if (sizes) next[count] = sizes;
       else delete next[count];
       layout.sizes = cleanSizes(next);
+      // The video follows whichever was changed last: the room or the preview.
+      const { [count]: _, ...frames } = layout.frames;
+      layout.frames = frames;
+    },
+    /** The host's own layout of the 16:9 video. It never goes to participants. */
+    setFrame(count, frame) {
+      layout.frames = cleanFrames({ ...layout.frames, [count]: frame });
     },
     setHidden(key, isHidden, name) {
       if (layout.hidden.includes(key) === isHidden) return;
@@ -40,4 +48,4 @@ export function createLayoutRules(room) {
 
 /** What a participant's app takes from the host. */
 export const cleanShared = (layout) => ({ shared: layout?.shared === true, sizes: cleanSizes(layout?.sizes), hidden: cleanHidden(layout?.hidden), hiddenAudio: layout?.hiddenAudio === true });
-export const NO_LAYOUT = { shared: false, sizes: {}, hidden: [], hiddenAudio: false, log: [] };
+export const NO_LAYOUT = { shared: false, sizes: {}, frames: {}, hidden: [], hiddenAudio: false, log: [] };

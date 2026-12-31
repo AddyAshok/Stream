@@ -1,14 +1,13 @@
 /**
  * Pure layout maths, shared by the screen and the recording canvas so both always match.
- * Every tile is 16:9 (except with two people, who get half the area each) and, within a view, every participant tile has exactly the same size.
+ * Every tile is 16:9 (except with two or three people, who fill the full height) and, within a view, every participant tile has exactly the same size.
  */
 const RATIO = 16 / 9;
 
 /** Largest 16:9 width that fits in a box. */
 const fitWidth = (width, height) => Math.max(0, Math.floor(Math.min(width, height * RATIO)));
 
-const STACK_BELOW = 600; // two people in an area narrower than this are stacked
-const MIN_SIDE_BY_SIDE = 160; // three across would be too small to see on an upright phone
+const STACK_BELOW = 600; // two or three people in an area narrower than this are stacked
 
 /**
  * Two people: each fills half of the area, whatever shape that gives. Side by side, or one above
@@ -32,8 +31,8 @@ function halves(width, height, gap) {
 }
 
 /**
- * Equal grid. Two people get half each. Three sit side by side (stacked where
- * that would be too small); otherwise it picks the column count that gives the biggest tiles; on wide screens it prefers
+ * Equal grid. Two people get half each. Three sit side by side (stacked on an upright phone), and
+ * features/layout/shares.js gives them the full height; otherwise it picks the column count that gives the biggest tiles; on wide screens it prefers
  * side by side when that is nearly as big. An incomplete last row is centred, never stretched.
  */
 export function gridLayout(count, width, height, gap) {
@@ -50,7 +49,7 @@ export function gridLayout(count, width, height, gap) {
   const [oneColumn] = options;
   const oneRow = options[count - 1];
   let choice = options.findLast((o) => o.tileWidth >= biggest * tolerance);
-  if (count === 3) choice = oneRow.tileWidth >= MIN_SIDE_BY_SIDE ? oneRow : oneColumn;
+  if (count === 3) choice = width >= STACK_BELOW ? oneRow : oneColumn;
   const { columns, rows, tileWidth } = choice;
   const tileHeight = tileWidth / RATIO;
   const top = (height - rows * tileHeight - (rows - 1) * gap) / 2;

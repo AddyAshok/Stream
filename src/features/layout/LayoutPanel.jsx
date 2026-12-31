@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { SIZES } from "./shares.js";
+import VideoTiles from "./VideoTiles.jsx";
 import { usePopup } from "./usePopup.js";
 import css from "./layout.module.css";
 
@@ -19,9 +20,7 @@ function Row({ layout, tile }) {
           {Object.entries(SIZES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       )}
-      {layout.isHost ? (
-        <label className="check"><input type="checkbox" checked={isHidden} disabled={!canHide} aria-label={`Hide ${name} from recording`} onChange={(e) => layout.setHidden(tile, e.target.checked)} />Hide from recording</label>
-      ) : (
+      {!layout.isHost && (
         <button className="btn small" type="button" disabled={!canHide} aria-label={`${isHidden ? "Show" : "Hide"} ${name} ${isHidden ? "in" : "from"} my view`} onClick={() => layout.setHidden(tile, !isHidden)}>{isHidden ? "Show in my view" : "Hide from my view"}</button>
       )}
     </li>
@@ -36,7 +35,7 @@ export default function LayoutPanel({ layout, room, anchor, onClose }) {
   return (
     <div ref={ref} className={css.panel} style={place} role="dialog" aria-label="Layout" onKeyDown={onKeyDown}>
       <header className={css.header}><h2>Layout</h2><button className="btn small" type="button" aria-label="Close layout" onClick={close}>X</button></header>
-      <p className="hint">{isHost ? "The recordings use this layout." : "Changes only what you see."}{layout.canResize ? " You can also drag the lines between the tiles." : ""}</p>
+      <p className="hint">{isHost ? "What you see. The recordings use it too, until you change the 16:9 video below." : "Changes only what you see."}{layout.canResize ? " You can also drag the lines between the tiles." : ""}</p>
       {!layout.canResize && <p className="hint">Sizes can be changed when at least two people are in the normal grid, without spotlight or a shared screen.</p>}
       <ul className={css.list}>{layout.tiles.map((tile) => <Row key={tile.id} layout={layout} tile={tile} />)}</ul>
       <div className={css.buttons}>
@@ -45,6 +44,7 @@ export default function LayoutPanel({ layout, room, anchor, onClose }) {
       </div>
       {isHost && (
         <>
+          <VideoTiles layout={layout} />
           <label className="check"><input type="checkbox" checked={room.hiddenAudio} onChange={(e) => layout.setOption("hiddenAudio", e.target.checked)} />Include audio of hidden participants</label>
           <label className="check"><input type="checkbox" checked={room.shared} onChange={(e) => layout.setOption("shared", e.target.checked)} />Apply layout to everyone</label>
           <h3>Recording activity</h3>

@@ -16,6 +16,13 @@ const FILE_PREFIX = { "16:9": "meeting-16x9", "9:16": "reel-9x16" };
 
 export const recordingType = () => MIME_TYPES.find((type) => window.MediaRecorder?.isTypeSupported(type));
 
+/** Downloads a finished recording and keeps a copy for the editor after the call. */
+export function saveRecording(blob, format, startedAt) {
+  const name = `${FILE_PREFIX[format]}-${fileStamp(new Date(startedAt))}.${blob.type.split("/")[1]}`;
+  downloadBlob(blob, name);
+  keepRecording(blob, name, format);
+}
+
 /** One recording. source: { videoTrack, stop } from the tab capture (16:9) or a canvas (9:16). */
 export function createFormatRecorder({ format, source, audioTrack, onStop, onError }) {
   const mimeType = recordingType();
@@ -36,13 +43,7 @@ export function createFormatRecorder({ format, source, audioTrack, onStop, onErr
   recorder.onerror = () => onError(STR.formatRecorder.theRecordingHitAnError(format));
   recorder.onstop = () => {
     source.stop();
-    const type = mimeType.split(";")[0];
-    const name = `${FILE_PREFIX[format]}-${fileStamp(new Date(startedAt))}.${type.split("/")[1]}`;
-    if (chunks.length) {
-      const blob = new Blob(chunks, { type });
-      downloadBlob(blob, name);
-      keepRecording(blob, name, format); // a copy for the editor after the call
-    }
+    if (chunks.length) saveRecording(new Blob(chunks, { type: mimeType.split(";")[0] }), format, startedAt);
     onStop();
   };
 

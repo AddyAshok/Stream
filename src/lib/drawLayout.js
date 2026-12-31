@@ -5,9 +5,11 @@ import { FORMATS, recordLayout } from "./recordLayout.js";
 
 const helpers = new WeakMap(); // ctx -> its helper canvases
 
+const newCanvas = () => (typeof document === "undefined" ? new OffscreenCanvas(1, 1) : document.createElement("canvas")); // also runs in a worker
+
 function helpersFor(ctx) {
   if (!helpers.has(ctx)) {
-    helpers.set(ctx, { blur: document.createElement("canvas"), layer: document.createElement("canvas") });
+    helpers.set(ctx, { blur: newCanvas(), layer: newCanvas() });
   }
   return helpers.get(ctx);
 }
@@ -31,25 +33,26 @@ function resize({ x, y, width, height }, percent) {
  * is a true miniature of the recording.
  *
  * everyone: person tiles from buildTiles.js
- * options: { screens, largeId, background, transparency, phoneFit, badges, badge, frameSize, videoFor, sharesById, isFull }
+ * options: { screens, largeId, background, transparency, phoneFit, badges, badge, frameSize, videoFor, sharesById, isFull, frame }
+ * onVideo, onRing: called instead of drawing the videos and turning lines; see wideStageGl.js.
  */
 export function drawLayout(ctx, format, everyone, options) {
-  const { screens, largeId, background, transparency, phoneFit, badges, badge, frameSize, videoFor, sharesById, isFull } = options;
+  const { screens, largeId, background, transparency, phoneFit, badges, badge, frameSize, videoFor, sharesById, isFull, frame: ownFrame, onVideo, onRing } = options;
   const participants = screens.length ? sharersFirst(everyone) : everyone; // as in the room
   const [width, height] = FORMATS[format];
   const scale = ctx.canvas.width / width;
   const { blur, layer } = helpersFor(ctx);
   const largeIndex = participants.findIndex((p) => p.id === largeId);
   const shares = sharesById && participants.every((p) => p.id in sharesById) ? participants.map((p) => sharesById[p.id]) : null;
-  const boxes = recordLayout(format, participants.length, screens.length, largeIndex, { shares, isFull });
+  const boxes = recordLayout(format, participants.length, screens.length, largeIndex, { shares, isFull, frame: ownFrame, keys: participants.map((p) => p.key) });
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   drawBackground(ctx, background, width, height);
-  screens.forEach((screen, i) => drawScreenTile(ctx, screen, videoFor(screen), boxes.screens[i]));
+  screens.forEach((screen, i) => drawScreenTile(ctx, screen, videoFor(screen), boxes.screens[i], onVideo));
 
   const drawPeople = (target) =>
     participants.forEach((person, i) => {
-      drawPersonTile(target, person, videoFor(person), resize(boxes.tiles[i], frameSize), { format, phoneFit, badges, scratch: blur });
+      drawPersonTile(target, person, videoFor(person), resize(boxes.tiles[i], frameSize), { format, phoneFit, badges, scratch: blur, onVideo, onRing });
     });
   // On top of everything, so see-through tiles keep a clear badge.
   const drawBadges = () => {

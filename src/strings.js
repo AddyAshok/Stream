@@ -200,7 +200,7 @@ export const STR = {
   previewModal: {
     recordingPreview: "Recording preview",
     closePreview: "Close preview",
-    n169RecordsTheRoom: "16:9 records the room as you see it. These settings are for the 9:16 reel.",
+    n169RecordsTheRoom: "The settings below are for the 9:16 reel.",
   },
   previewSettings: {
     navy: "Navy",
@@ -221,6 +221,7 @@ export const STR = {
   },
   recordButtons: {
     record: (format) => `Record ${format}`,
+    starting: "Starting...",
     stopAll: "Stop all",
     both: "Both",
     recordBoth: "Record both",

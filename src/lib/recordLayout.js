@@ -1,3 +1,4 @@
+import { placeFrame } from "../features/layout/frame.js";
 import { arrangeGrid, equalShares, placeShares } from "../features/layout/shares.js";
 import { focusLayout } from "./tileLayout.js";
 
@@ -25,7 +26,7 @@ function stack(count, { x, y, width, height }, columns = count > 4 ? 2 : 1) {
 /** Puts the large box back at the large person's place in the list. */
 const withLarge = (rest, large, index) => [...rest.slice(0, index), large, ...rest.slice(index)];
 
-function landscape(count, screenCount, largeIndex, { shares, isFull }) {
+function landscape(count, screenCount, largeIndex, { shares, isFull, frame, keys }) {
   const [width, height] = FORMATS["16:9"];
   if (screenCount) {
     const { mains, strip } = focusLayout(count, width, height, LANDSCAPE_GAP, SCREEN_HEADER, screenCount);
@@ -35,6 +36,7 @@ function landscape(count, screenCount, largeIndex, { shares, isFull }) {
     const { mains, strip } = focusLayout(count - 1, width, height, LANDSCAPE_GAP);
     return { screens: [], tiles: withLarge(strip, mains[0], largeIndex) };
   }
+  if (frame) return { screens: [], tiles: placeFrame(frame, keys, width, height, LANDSCAPE_GAP, PAIR_INSET) };
   return { screens: [], tiles: arrangeGrid(count, shares, isFull, width, height, LANDSCAPE_GAP, PAIR_INSET).tiles };
 }
 
@@ -64,7 +66,7 @@ function reel(count, screenCount, largeIndex, { shares, isFull }) {
 /**
  * Where everything goes in a recording. Shared screens always get the main area;
  * largeIndex (-1 for none) is the person shown larger.
- * own: the host's sizes, see features/layout/shares.js.
+ * own: the host's sizes, see features/layout/shares.js. frame: their own 16:9 layout, see features/layout/frame.js.
  */
 export const recordLayout = (format, count, screenCount, largeIndex, own = {}) =>
   (format === "9:16" ? reel : landscape)(count, screenCount, largeIndex, own);

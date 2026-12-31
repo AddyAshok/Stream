@@ -86,12 +86,12 @@ The build stops if A is only half filled in, and warns if neither is set. Draggi
 
 ### Layout by number of people
 
-The room and the 16:9 recording follow the same rules. All frames are the same size, 16:9 with 3 or more people, and they resize when someone joins or leaves.
+The room and the 16:9 recording follow the same rules. All frames are the same size, 16:9 with 4 or more people, and they resize when someone joins or leaves.
 
 | People | Layout |
 |---|---|
 | 2 | Side by side (one above the other on an upright phone), each filling half of the area; the sides of laptop video are cropped to fit |
-| 3 | Side by side, each a third of the width (stacked on an upright phone, where they would be too small) |
+| 3 | Side by side, each a third of the width and as high as with 2 people (stacked on an upright phone, together filling the height); laptop video is cropped to fit |
 | 4 to 6 | Equal grid; an incomplete last row is centred |
 
 Laptop video fills its frame, cropped from the centre. On a phone screen everyone fits without scrolling, with chat below the videos. The 9:16 reel is always stacked.
@@ -107,7 +107,7 @@ Drag the line between two tiles (or focus it and use the arrow keys), use the **
 | 4 | 15% to 40% of the area |
 | 5 and 6 | 10% to 40% of the area |
 
-- **Interviewer:** the layout is also used by both recordings. **Hide from recording** takes a tile out of the recordings only, and the others fill the picture. During a 16:9 recording, the interviewer sees hidden people in a small box that is not recorded. Their sound is left out too, unless **Include audio of hidden participants** is on. **Apply layout to everyone** shows the sizes to all participants. A list under **Layout** shows when tiles were removed or added back; it lasts for the call or until the interviewer refreshes.
+- **Interviewer:** the layout is also used by both recordings. **Hide from video** takes a tile out of the recordings only, and the others fill the picture. Their sound is left out too, unless **Include audio of hidden participants** is on. **Apply layout to everyone** shows the sizes to all participants. A list under **Layout** shows when tiles were removed or added back; it lasts for the call or until the interviewer refreshes.
 - **Participants:** sizes and **Hide from my view** change only their own screen. They stay in that tab and are never sent. Their own sizes win over the shared ones until **Reset layout**.
 - Sizes are kept for each number of people and only for the same people, so someone new starts with the normal layout. A person's shared screen is a tile of its own and is hidden separately.
 - While recording, participants see "This call is being recorded" for 7 seconds at the start and whenever someone joins, and a REC sign the whole time.
@@ -149,7 +149,7 @@ Only the interviewer can record. Everyone else sees a "being recorded" notice.
 
 | Button | What it records | File |
 |---|---|---|
-| **Record 16:9** | The videos as they look on the interviewer's screen, up to 1920x1080, for YouTube and laptops | `meeting-16x9-YYYY-MM-DD-HHMM` |
+| **Record 16:9** | 1920x1080 at 30 frames per second, the layout of the preview, for YouTube and laptops | `meeting-16x9-YYYY-MM-DD-HHMM` |
 | **Record 9:16** | 1080x1920, people stacked from top to bottom, for Instagram Reels | `reel-9x16-YYYY-MM-DD-HHMM` |
 | **Record both** | Both, starting at the same moment | both files |
 
@@ -161,29 +161,31 @@ Only the interviewer can record. Everyone else sees a "being recorded" notice.
 - **People > Recording** has the reel settings: quality (1080p, 720p or Auto), time limit (90 seconds or 3 minutes) and **Record spotlight view**, which makes the person in the interviewer's spotlight larger.
 - **Slow computer:** two recordings at once need a lot of processing power. If drawing the reel stays below 20 frames per second for 5 seconds, a warning appears. Stop one format, or use 720p for the reel.
 
-### Record 16:9: full-screen capture
+### Record 16:9: how it works
 
-1. Press **Record 16:9**. The top bar, chat and buttons disappear, so only the videos are left (focus mode).
-2. The browser asks to share a tab. Choose **this tab** and keep **Share tab audio** on.
-3. Recording starts after about 2 seconds, once the picture has reached full size. Keep the tab active and do not resize the window.
-4. Press **Stop** at the top, or stop sharing from the browser's own bar. The file is saved and the normal screen returns.
+Press **Record 16:9**. The button shows "Starting..." for a moment, then the timer. The room stays as it is, and you can use other tabs meanwhile.
 
-- **Sound:** the tab's sound (everyone else) plus your own microphone. If tab audio is off, or the interviewer turned someone down for themselves, the app mixes everyone's voices directly, so nobody is missing.
-- **What is in the video:** exactly what the interviewer sees, including the interviewer's own spotlight. In Chrome and Edge 132 or later, the Stop button, toolbar and warnings are on screen but not in the video. In other browsers, anything shown over the videos is recorded too.
-- **Not available while recording:** the buttons on the tiles (mute, spotlight, full screen).
-- **Size:** 1920x1080 on most laptops, slightly smaller in some window shapes.
+- **Picture:** always 1920x1080 at 30 frames per second, about 8 Mbps, whatever the size of your window. Every person is drawn from their own full-size video, in a worker (`src/lib/wideStage.worker.js`). If someone's video stands still, their last picture stays.
+- **Sound:** everyone in the recording, mixed directly.
+- **What is in the video:** the 16:9 preview, including the interviewer's own spotlight and a shared screen.
+- **File:** encoded by the graphics chip where possible and written as MP4 (`src/lib/wideRecorder.js`). A browser without this uses its own recorder instead.
 - **Browsers:** Chrome or Edge on a laptop or desktop. Phones show a message instead; they can still record 9:16.
-- **Slow video:** if someone's video shows no new picture for 3 seconds, the interviewer sees "The video of <Name> is slow." The recording continues.
+- **The older way,** a capture of this tab, is still there: set `RECORD_THIS_TAB` to true in `src/config.js`.
 
 Each person has their own animated gradient border (`src/lib/tileThemes.js`), on the page and in both recordings.
-
-**Record 9:16** is drawn separately, so it does not need tab sharing.
 
 ### Preview
 
 **Preview** shows both formats live, before or during a recording. Press X or Escape to close it.
 
-The 16:9 preview shows the room as it is. The settings change only the 9:16 reel:
+**16:9:** click a tile and drag its sides, or move them with the arrow keys. The list below has the exact width and height in percent, **Hide from video** and **Reset preview layout**. The Layout button in the toolbar shows the same list. Changes go to the video at once, also during a recording. Nobody's live view changes.
+
+- Width: 30 to 70% with 2 people, 20 to 50% with 3. Height: 20 to 80%, or 100% for a full-height tile.
+- With 2 or 3 people, a height below 100% moves another tile above or below; 100% puts it back.
+- With 4 or more, a row has one height, and each tile keeps 15 to 40% (4 people) or 10 to 40% (5 or 6) of the picture's area.
+- The video follows whichever was changed last: the room's tile sizes or the preview. The code is in `src/features/layout/frame.js`.
+
+These settings change only the 9:16 reel:
 
 - **Layout:** Equal, or Active speaker (the person talking is larger).
 - **Frame size:** Small (60%), Medium (80%), Max (100%), or any size from 50% to 100% with the slider or by typing it. The background shows around smaller frames.
@@ -291,7 +293,9 @@ src/
   editor/engine/editor.worker.js  reads files and exports, off the page
   editor/recordings.js       keeps a copy of call recordings for the editor
   lib/callAudio.js           plays everyone's sound (volume, mute, speaker)
-  lib/tabCapture.js          16:9 recording: captures the videos in this tab
+  lib/wideStage.js           16:9 recording: everyone's video to the worker that draws and encodes
+  lib/wideRecorder.js        16:9 recording: picture and sound into an MP4 file
+  lib/tabCapture.js          the older 16:9 way: captures the videos in this tab
   lib/formatRecorder.js      one recording: MediaRecorder and download
 ```
 

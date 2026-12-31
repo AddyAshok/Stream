@@ -30,7 +30,7 @@ function gridStyles(tiles, { width, height }) {
   };
 }
 
-/** Own sizes, or a recording without some people: exact boxes instead of the equal grid. */
+/** Three people, own sizes, or a recording without some people: exact boxes instead of the equal grid. */
 function ownStyles(tiles, { width, height }, { shares, isFull }) {
   const { tiles: boxes } = arrangeGrid(tiles.length, shares, isFull, width, height, GAP, PAIR_SMALLER / 2);
   const place = (b) => ({ position: "absolute", left: b.x, top: b.y, width: b.width, height: b.height, aspectRatio: "auto" });
@@ -53,7 +53,7 @@ export default function Stage({ stageRef, captureBox, layout, canResize, onMenu,
   const areaRef = useRef(null);
   const size = useElementSize(areaRef);
   const speaking = useSpeaking(tiles);
-  const styles = mainIds.length ? focusStyles(tiles, mainIds, size) : tiles.length > 1 && (layout.view.shares || layout.view.isFull) ? ownStyles(tiles, size, layout.view) : gridStyles(tiles, size);
+  const styles = mainIds.length ? focusStyles(tiles, mainIds, size) : tiles.length === 3 || (tiles.length > 1 && (layout.view.shares || layout.view.isFull)) ? ownStyles(tiles, size, layout.view) : gridStyles(tiles, size);
   // While the screen is recorded, the lines lie over the stage but not in it, so they are not in the video.
   const lines = canResize && !overlay && layout.canResize && <ResizeLayer layout={layout} size={size} gap={GAP} pairInset={PAIR_SMALLER / 2} style={captureBox && { ...captureBox, position: "fixed", inset: "auto", left: captureBox.left, top: captureBox.top, zIndex: 3 }} />;
 

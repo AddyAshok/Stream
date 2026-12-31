@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { RECORD_THIS_TAB } from "../config.js";
 import { createAudioMixer } from "../lib/audioMix.js";
 import { canCaptureScreen, deviceType } from "../lib/device.js";
 import { createFormatRecorder, recordingType } from "../lib/formatRecorder.js";
 import { createMeetingCanvas } from "../lib/meetingCanvas.js";
 import { pickRecordingScale } from "../lib/pickRecordingSize.js";
 import { captureRoom, WrongTabError } from "../lib/tabCapture.js";
+import { createWideRecorder } from "../lib/wideRecorder.js";
 import { STR } from "../strings.js";
 
 const SLOW_FPS = 20;
@@ -23,15 +25,16 @@ function openMix(tracks) {
 }
 
 /**
- * Records 16:9 (a capture of this tab, limited to the videos), 9:16 (a canvas) or both.
+ * Records 16:9, 9:16 or both, each from its own picture.
+ * openWide: gives the 16:9 picture. draw() is used where it gives none.
  * getStage: the element with the videos. draw(ctx, format) paints a reel frame.
  * audioTracks: everyone's sound. ownTracks: only mine, which the tab itself does not play.
  * hasOwnVolumes: the host turned someone down for themselves, so the tab's sound is not complete.
  * onChange gets "16:9", "9:16", "both" or "" (nothing).
  */
-export function useRecorder({ getStage, draw, quality, reelLimit, audioTracks, ownTracks, hasOwnVolumes, isLive, onChange, onSlow, onError }) {
+export function useRecorder({ openWide, getStage, draw, quality, reelLimit, audioTracks, ownTracks, hasOwnVolumes, isLive, onChange, onSlow, onError }) {
   const [startTimes, setStartTimes] = useState({}); // format -> when it started
-  const [starting, setStarting] = useState(false);
+  const [starting, setStarting] = useState(""); // the first format that is being opened
   const [capture, setCapture] = useState(null); // 16:9: { phase: "picking" | "on", isClean }
   const [now, setNow] = useState(0);
   const recorders = useRef(new Map()); // format -> recorder
@@ -71,6 +74,12 @@ export function useRecorder({ getStage, draw, quality, reelLimit, audioTracks, o
     return { source: tab, tracks };
   }
 
+  /** 16:9 at full size, drawn from everyone's own video. */
+  async function openWidePicture() {
+    const source = (await openWide()) || createMeetingCanvas("16:9", 1, (ctx) => latest.current.draw(ctx, "16:9"));
+    return { source, tracks: () => latest.current.audioTracks };
+  }
+
   async function openReel() {
     const scale = await pickRecordingScale(quality);
     const source = createMeetingCanvas("9:16", scale, (ctx) => latest.current.draw(ctx, "9:16"));
@@ -82,21 +91,22 @@ export function useRecorder({ getStage, draw, quality, reelLimit, audioTracks, o
     const fresh = wanted.filter((format) => !recorders.current.has(format));
     if (!fresh.length || starting) return;
     if (!recordingType()) return onError(STR.useRecorder.thisBrowserDoesNotSupport);
-    const hasTab = fresh.includes("16:9");
-    if (hasTab && !canRecordTab()) return onError(UNSUPPORTED);
-    setStarting(true);
+    const hasTab = RECORD_THIS_TAB && fresh.includes("16:9");
+    if (fresh.includes("16:9") && !canRecordTab()) return onError(UNSUPPORTED);
+    setStarting(fresh[0]);
     if (hasTab) setCapture({ phase: "picking" }); // hides the UI before anything is captured
     const opened = [];
     try {
       // The tab comes first: the browser only allows it right after the click.
       if (hasTab) opened.push(["16:9", await openTab()]);
+      else if (fresh.includes("16:9")) opened.push(["16:9", await openWidePicture()]);
       if (fresh.includes("9:16")) opened.push(["9:16", await openReel()]);
       if (!latest.current.isLive) throw new Error(STR.useRecorder.theMeetingHasEnded);
       const created = opened.map(([format, { source, tracks }]) => {
         const mix = { ...openMix(tracks()), tracks };
         mixes.current.set(format, mix);
         const options = { format, source, audioTrack: mix.track, onStop: () => onStopped(format), onError };
-        return [format, createFormatRecorder(options)];
+        return [format, source.isEncoded ? createWideRecorder(options) : createFormatRecorder(options)];
       });
       const at = Date.now();
       for (const [format, recorder] of created) {
@@ -118,7 +128,7 @@ export function useRecorder({ getStage, draw, quality, reelLimit, audioTracks, o
       // NotAllowedError: the host closed the browser's dialog.
       else if (err.name !== "NotAllowedError") onError(STR.useRecorder.recordingDidNotStart(err.message));
     } finally {
-      setStarting(false);
+      setStarting("");
     }
   }
 

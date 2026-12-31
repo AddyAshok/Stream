@@ -21,7 +21,7 @@ export default function TileMenu({ layout, tile, anchor, onClose }) {
         <button key={id} type="button" role="menuitemradio" aria-checked={size === id} onClick={run(() => layout.setSize(tile, id))}><i aria-hidden="true">{size === id && "✓"}</i>{label}</button>
       ))}
       <button type="button" role="menuitemcheckbox" aria-checked={isHidden} disabled={!layout.canHide(tile)} onClick={run(() => layout.setHidden(tile, !isHidden))}>
-        <i aria-hidden="true">{isHidden && "✓"}</i>{layout.isHost ? "Hide from recording" : "Hide from my view"}
+        <i aria-hidden="true">{isHidden && "✓"}</i>{layout.isHost ? "Hide from video" : "Hide from my view"}
       </button>
       {!layout.isHost && layout.hiddenTiles.length > 0 && <button type="button" role="menuitem" onClick={run(layout.showAll)}><i />Show all tiles</button>}
       <button type="button" role="menuitem" onClick={run(layout.reset)}><i />Reset layout</button>

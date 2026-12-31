@@ -66,7 +66,8 @@ export function placeShares(rows, shares, box, gap) {
 /**
  * The grid of the call. shares: null for the normal layout, exactly as gridLayout gives it.
  * Own sizes use the area that the normal grid covers; isFull uses everything there is.
- * pairInset: two people's frames are this much smaller on every side.
+ * pairInset: two people's frames are this much smaller on every side. Three people always fill the
+ * full height, and start and end at the same height as two.
  */
 export function arrangeGrid(count, shares, isFull, width, height, gap, pairInset) {
   const inset = count === 2 ? pairInset : 0;
@@ -77,12 +78,13 @@ export function arrangeGrid(count, shares, isFull, width, height, gap, pairInset
   const edge = gap + inset;
   const space = gap + inset * 2; // between two tiles
   let box = { x: edge, y: edge, width: Math.max(0, width - edge * 2), height: Math.max(0, height - edge * 2) };
-  if (!isFull && count > 2) {
+  if (count === 3) box = { ...box, y: gap + pairInset, height: Math.max(0, height - (gap + pairInset) * 2) };
+  else if (!isFull && count > 2) {
     const x = Math.min(...tiles.map((t) => t.x));
     const y = Math.min(...tiles.map((t) => t.y));
     box = { x, y, width: Math.max(...tiles.map((t) => t.x + t.width)) - x, height: Math.max(...tiles.map((t) => t.y + t.height)) - y };
   }
-  return { rows, box, space, tiles: count > 1 && (shares || isFull) ? placeShares(rows, shares || equalShares(count), box, space) : tiles };
+  return { rows, box, space, tiles: count === 3 || (count > 1 && (shares || isFull)) ? placeShares(rows, shares || equalShares(count), box, space) : tiles };
 }
 
 /** Every line that can be dragged: between two people in a row, and between two rows. */

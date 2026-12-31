@@ -13,7 +13,7 @@ function RecordButton({ format, recorder, disabled }) {
       disabled={disabled}
       onClick={() => (isOn ? recorder.stop(format) : recorder.start([format]))}
     >
-      {isOn ? <>{STR.common.stop} {format} <span className="rec">{STR.common.rec} {formatDuration(recorder.seconds(format))}</span></> : STR.recordButtons.record(format)}
+      {isOn ? <>{STR.common.stop} {format} <span className="rec">{formatDuration(recorder.seconds(format))}</span></> : recorder.starting === format ? STR.recordButtons.starting : STR.recordButtons.record(format)}
     </ControlButton>
   );
 }

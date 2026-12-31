@@ -23,7 +23,7 @@ import LayoutPanel from "../features/layout/LayoutPanel.jsx";
 import RecordingNotice from "../features/layout/RecordingNotice.jsx";
 import TileMenu from "../features/layout/TileMenu.jsx";
 import { useLayout } from "../features/layout/useLayout.js";
-import { drawRecordedChat } from "../features/reactions/chatInRecording.jsx";
+import { drawRecordedChat } from "../features/reactions/chatDrawing.js";
 import { isEmojiMessage } from "../features/reactions/reactions.js";
 import { useCallAudio } from "../hooks/useCallAudio.js";
 import { useCallTimer } from "../hooks/useCallTimer.js";
@@ -132,7 +132,9 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
   const layout = useLayout({ roomId, isHost, tiles: heard, room: meeting.layout, actions, isCapturing, isGrid: !hasSpotlight && !screenTiles.length });
   const [popup, setPopup] = useState(null); // { anchor, tile }: a tile's menu, or without tile the layout panel
   const channel = useChannelBadge(roomId, isHost); // only on the host's screen and recordings; never sent
+  const isChatRecorded = Boolean(meeting.reactions.settings?.chatInRecording); // the host's choice, normally off
   const studio = useStudio({
+    chat: isChatRecorded ? messages : null,
     recorded: layout.recorded,
     badge: channel.badge?.isExample ? null : channel.badge,
     people,
@@ -146,14 +148,14 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
   const [isAudioOpen, setIsAudioOpen] = useState(false);
   const audioButtonRef = useRef(null);
   const soundOf = (list) => list.filter((t) => t.audioTrack && !t.hostMuted).map((t) => t.audioTrack);
-  const isChatRecorded = Boolean(meeting.reactions.settings?.chatInRecording); // the host's choice, normally off
   // People hidden from the recording are not heard in it either, unless the host wants that.
   const inRecording = heard.filter((t) => meeting.layout.hiddenAudio || !layout.isHidden(t));
   function drawReel(ctx, format) {
     studio.draw(ctx, format);
-    if (isChatRecorded) drawRecordedChat(ctx, messages);
+    if (isChatRecorded) drawRecordedChat(ctx, messages, format);
   }
   const recorder = useRecorder({
+    openWide: studio.openWide,
     getStage: () => stageRef.current,
     draw: drawReel,
     quality: recordOptions.quality,
@@ -332,7 +334,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
       {isAudioOpen && isActive && !isCapturing && <AudioMenu audio={audio} anchorRef={audioButtonRef} onClose={() => setIsAudioOpen(false)} />}
       {isShareOpen && canShare && <PhoneShareDialog screen={screen} onClose={() => setIsShareOpen(false)} />}
       {isPreviewOpen && (
-        <PreviewModal studio={studio} placeholders={buildPlaceholders(meeting)} onClose={() => setIsPreviewOpen(false)} />
+        <PreviewModal layout={layout} studio={studio} placeholders={buildPlaceholders(meeting)} onClose={() => setIsPreviewOpen(false)} />
       )}
     </div>
   );

@@ -7,6 +7,9 @@ const SIZES = {
 };
 const RADIUS = 22;
 const TURN_MS = 6000;
+/** For drawing the turning line of a 16:9 tile elsewhere; see wideStageGl.js. */
+export const RING = { width: SIZES["16:9"].rim, radius: RADIUS - SIZES["16:9"].solid };
+export const turnOf = (now) => ((now % TURN_MS) / TURN_MS) * 2 * Math.PI;
 
 const inset = (box, by) => ({ x: box.x + by, y: box.y + by, width: box.width - by * 2, height: box.height - by * 2 });
 
@@ -44,22 +47,26 @@ function fillBand(ctx, { x, y, width, height }, thickness, radius, fill) {
   }
 }
 
-/** Gradient border and turning gradient, as on the page. Returns the box left for the video and its corner radius. */
-export function drawFrame(ctx, color, outerBox, format) {
+/** Gradient border and turning gradient, as on the page. Returns the box left for the video and its corner radius.
+ * onRing(box, color): somebody else draws the turning line. */
+export function drawFrame(ctx, color, outerBox, format, onRing) {
   // Whole pixels keep the thin lines sharp.
   const [x0, y0] = [Math.round(outerBox.x), Math.round(outerBox.y)];
   const box = { x: x0, y: y0, width: Math.round(outerBox.x + outerBox.width) - x0, height: Math.round(outerBox.y + outerBox.height) - y0 };
   const theme = tileTheme(color);
   const { solid, rim } = SIZES[format];
-  const now = performance.now();
   const ringBox = inset(box, solid);
   const inner = inset(ringBox, rim);
 
-  const ring = ctx.createConicGradient((now / TURN_MS) * 2 * Math.PI, box.x + box.width / 2, box.y + box.height / 2);
-  blend(ring, theme.ringColors);
   const edge = blend(ctx.createLinearGradient(box.x, box.y, box.x + box.width, box.y + box.height), theme.edgeColors);
-
   fillBand(ctx, box, solid, RADIUS, edge);
+  const rest = { ...inner, radius: RADIUS - solid - rim };
+  if (onRing) {
+    onRing(ringBox, color);
+    return rest;
+  }
+  const ring = ctx.createConicGradient(turnOf(performance.now()), box.x + box.width / 2, box.y + box.height / 2);
+  blend(ring, theme.ringColors);
   fillBand(ctx, ringBox, rim, RADIUS - solid, ring);
-  return { ...inner, radius: RADIUS - solid - rim };
+  return rest;
 }

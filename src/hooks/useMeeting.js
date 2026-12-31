@@ -23,7 +23,7 @@ const INITIAL = {
 
 const ACTIONS = [
   "start", "end", "invite", "revoke", "approve", "reject", "setHostMuted", "setRecording",
-  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "sendReaction", "askInviteLink", "recordInvite", "setInviteMode", "setMayInvite", "setLayoutSizes", "setTileHidden", "setLayoutOption", "setReactionSettings", "setReactionsBlocked", "setScreen", "replaceTrack", "getDecodedFrames", "getLinks",
+  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "sendReaction", "askInviteLink", "recordInvite", "setInviteMode", "setMayInvite", "setLayoutSizes", "setVideoFrame", "setTileHidden", "setLayoutOption", "setReactionSettings", "setReactionsBlocked", "setScreen", "replaceTrack", "getDecodedFrames", "getLinks",
 ];
 
 /** Creates the session for the role and gives its state to React. */

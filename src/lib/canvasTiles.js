@@ -8,20 +8,38 @@ const sizeOf = (source) => [source.videoWidth || source.width, source.videoHeigh
 
 /** object-fit: cover - fills the box from the centre of a video or image. */
 export function drawCover(ctx, source, { x, y, width, height }) {
+  const from = coverPart(source, { width, height });
+  ctx.drawImage(source, from.x, from.y, from.width, from.height, x, y, width, height);
+}
+
+/** The part of a video or image that fills a box. */
+function coverPart(source, { width, height }) {
   const [sourceWidth, sourceHeight] = sizeOf(source);
   const scale = Math.max(width / sourceWidth, height / sourceHeight);
   const sw = width / scale;
   const sh = height / scale;
-  ctx.drawImage(source, (sourceWidth - sw) / 2, (sourceHeight - sh) / 2, sw, sh, x, y, width, height);
+  return { x: (sourceWidth - sw) / 2, y: (sourceHeight - sh) / 2, width: sw, height: sh };
 }
 
-/** object-fit: contain - nothing is cut off. */
-function drawContain(ctx, video, { x, y, width, height }) {
+/** object-fit: contain - nothing is cut off. The place of the whole picture in a box. */
+function containBox(video, { x, y, width, height }) {
   const scale = Math.min(width / video.videoWidth, height / video.videoHeight);
   const w = video.videoWidth * scale;
   const h = video.videoHeight * scale;
-  ctx.drawImage(video, x + (width - w) / 2, y + (height - h) / 2, w, h);
+  return { x: x + (width - w) / 2, y: y + (height - h) / 2, width: w, height: h };
 }
+
+function drawContain(ctx, video, box) {
+  const to = containBox(video, box);
+  ctx.drawImage(video, to.x, to.y, to.width, to.height);
+}
+
+/** Leaves a hole for a video that is drawn elsewhere (wideStageGl.js). */
+function leaveHole(ctx, onVideo, hole, box) {
+  ctx.clearRect(box.x, box.y, box.width, box.height);
+  onVideo(hole);
+}
+const wholePart = (video) => ({ x: 0, y: 0, width: video.videoWidth, height: video.videoHeight });
 
 /**
  * Blurred, darkened copy filling the tile: blur(24px) brightness(0.6), scale(1.1), as on screen.
@@ -29,6 +47,11 @@ function drawContain(ctx, video, { x, y, width, height }) {
  * less per frame. Without canvas filters (older Safari), a tiny copy scaled up looks similar.
  */
 function drawBlurred(ctx, video, box, scratch) {
+  paintBlurred(video, box, scratch);
+  ctx.drawImage(scratch, box.x, box.y, box.width, box.height);
+}
+
+function paintBlurred(video, box, scratch) {
   const layer = scratch.getContext("2d", { alpha: false });
   const canFilter = "filter" in layer;
   const shrink = canFilter ? 4 : box.width / 32;
@@ -41,7 +64,6 @@ function drawBlurred(ctx, video, box, scratch) {
     layer.fillStyle = "rgba(0, 0, 0, 0.4)";
     layer.fillRect(0, 0, width, height);
   }
-  ctx.drawImage(scratch, box.x, box.y, box.width, box.height);
 }
 
 /**
@@ -59,6 +81,17 @@ function lookFor(tile, video, { format, phoneFit }) {
 
 function drawPersonVideo(ctx, tile, video, box, options) {
   const look = lookFor(tile, video, options);
+  const { onVideo } = options;
+  if (onVideo) {
+    const { id } = tile;
+    if (look === "cover") return leaveHole(ctx, onVideo, { id, from: coverPart(video, box), to: box }, box);
+    const to = containBox(video, box);
+    const from = wholePart(video);
+    if (look === "blur") return leaveHole(ctx, onVideo, { id, from, to, blur: { box, paint: (scratch, frame) => paintBlurred(frame, box, scratch) } }, box);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(box.x, box.y, box.width, box.height);
+    return leaveHole(ctx, onVideo, { id, from, to }, to);
+  }
   if (look === "cover") return drawCover(ctx, video, box);
   if (look === "blur") {
     drawBlurred(ctx, video, box, options.scratch);
@@ -102,7 +135,7 @@ export const nameLabelSpace = (box, format) => labelSize(box.height, format) * 2
 
 /** One person in their own frame: video, or a plain tile with the name while there is no picture. */
 export function drawPersonTile(ctx, tile, video, outerBox, options) {
-  const box = drawFrame(ctx, tile.color, outerBox, options.format);
+  const box = drawFrame(ctx, tile.color, outerBox, options.format, options.onRing);
   const size = labelSize(box.height, options.format);
   const hasPicture = tile.stream && tile.videoOn && video.videoWidth;
   clipTile(ctx, box, tile.stream ? COLORS.tile : COLORS.waiting, box.radius);
@@ -121,13 +154,18 @@ export function drawPersonTile(ctx, tile, video, outerBox, options) {
 export const SCREEN_HEADER = 60;
 
 /** Shared screen, never cropped. The label sits above it, so it covers nothing. */
-export function drawScreenTile(ctx, tile, video, box) {
+export function drawScreenTile(ctx, tile, video, box, onVideo) {
   const header = SCREEN_HEADER;
   clipTile(ctx, box, COLORS.tile);
   ctx.font = font(27);
   ctx.fillStyle = COLORS.text;
   ctx.textAlign = "left";
   ctx.fillText(STR.common.screenSharing(tile.name), box.x + 24, box.y + header / 2, box.width - 48);
-  if (video.videoWidth) drawContain(ctx, video, { ...box, y: box.y + header, height: box.height - header });
+  if (video.videoWidth) {
+    const area = { ...box, y: box.y + header, height: box.height - header };
+    const to = containBox(video, area);
+    if (onVideo) leaveHole(ctx, onVideo, { id: tile.id, from: wholePart(video), to }, to);
+    else drawContain(ctx, video, area);
+  }
   ctx.restore();
 }

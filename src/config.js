@@ -20,7 +20,9 @@ export const SCREEN_CONSTRAINTS = {
   systemAudio: "include",
 };
 
-// 16:9 recording: the browser captures this tab.
+// 16:9 recording. false: drawn at full size from everyone's own video, and the room stays usable.
+// true: the older way, a capture of this tab, which looks exactly like the room on this screen.
+export const RECORD_THIS_TAB = false;
 export const CAPTURE_CONSTRAINTS = {
   video: { width: 1920, height: 1080, frameRate: 30 },
   // The voices are already clean; filtering the tab's sound again would make it mono and dull.

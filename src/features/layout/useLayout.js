@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { frameFrom, savedFrame } from "./frame.js";
 import { cleanSizes, equalShares, sharesFor, sizeOf, withSize } from "./shares.js";
 
 const peopleOf = (tiles) => tiles.filter((t) => !t.isScreen);
@@ -23,6 +24,7 @@ export function useLayout({ roomId, isHost, tiles, room, actions, isCapturing, i
   const storageKey = `layout-${roomId}`;
   const [own, setOwn] = useState(() => readOwn(storageKey));
   const [draft, setDraft] = useState(null); // while a divider is dragged: { [key]: share }
+  const [frameDraft, setFrameDraft] = useState(null); // while a side is dragged in the preview
   const [message, setMessage] = useState(""); // for screen readers
   useEffect(() => {
     if (isHost) return;
@@ -55,6 +57,18 @@ export function useLayout({ roomId, isHost, tiles, room, actions, isCapturing, i
   const view = arrange(shown);
   const people = peopleOf(shown);
   const shares = view.shares || equalShares(people.length);
+
+  // ---- The 16:9 video, host only ----
+  const recorded = arrange(kept);
+  const inVideo = peopleOf(kept);
+  const videoKeys = keysOf(inVideo);
+  const ownFrame = isHost ? frameDraft || savedFrame(room.frames, videoKeys, keysOf(peopleOf(tiles))) : null;
+  const saveFrame = (frame) => {
+    setFrameDraft(null);
+    actions.setVideoFrame(videoKeys.length, frame);
+  };
+  const joinedKeys = videoKeys.join();
+  useEffect(() => setFrameDraft(null), [joinedKeys]); // someone came or left during a drag
   const latest = useRef();
   latest.current = { people, count: people.length };
 
@@ -71,7 +85,19 @@ export function useLayout({ roomId, isHost, tiles, room, actions, isCapturing, i
     shown,
     view,
     shares,
-    recorded: { tiles: kept, ...arrange(kept) },
+    recorded: { tiles: kept, ...recorded, frame: ownFrame },
+    /** The host's layout of the 16:9 video; see frame.js. */
+    video: {
+      people: inVideo,
+      canEdit: isHost && isGrid && inVideo.length > 1 && videoKeys.every(Boolean),
+      isOwn: Boolean(ownFrame),
+      frame: ownFrame || frameFrom(videoKeys, recorded.shares),
+      shares: recorded.shares,
+      isFull: recorded.isFull,
+      drag: setFrameDraft,
+      save: saveFrame,
+      reset: () => saveFrame(frameFrom(videoKeys, null)),
+    },
     hiddenTiles: tiles.filter((t) => !shown.includes(t)),
     canResize: isGrid && people.length > 1 && people.every((t) => t.key),
     message,
