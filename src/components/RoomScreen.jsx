@@ -20,7 +20,7 @@ import { useCaptureBox } from "../hooks/useCaptureBox.js";
 import { useKeepPlaying } from "../hooks/useKeepPlaying.js";
 import { useLandscape } from "../hooks/useLandscape.js";
 import { useLeaveWarning } from "../hooks/useLeaveWarning.js";
-import { useLocalMedia } from "../hooks/useLocalMedia.js";
+import { mediaMessage } from "../hooks/useLocalMedia.js";
 import { useMeeting } from "../hooks/useMeeting.js";
 import { usePhoneFit } from "../hooks/usePhoneFit.js";
 import { useRecorder } from "../hooks/useRecorder.js";
@@ -38,21 +38,26 @@ import { inviteLink } from "../lib/utils.js";
 function pillStatus({ isHost, phase, reason, status }) {
   if (phase === "connecting") return "connecting";
   if (phase === "closed") return ["ended", "left", "lost"].includes(reason) ? "ended" : "outside";
-  if (["denied", "requested", "rejected"].includes(phase)) return "outside";
+  if (["denied", "requested", "rejected", "failed"].includes(phase)) return "outside";
   return isHost || phase !== "offline" ? status : "waiting";
 }
 
-function stageNote({ isHost, phase, status, isSharing }) {
+function stageNote({ isHost, phase, status, isSharing, problem }) {
+  if (isHost && phase === "connecting" && problem) {
+    return problem === "unavailable-id"
+      ? "This room is still open in another tab, or was just refreshed. Close other tabs with it; trying again..."
+      : "Could not reach the connection server. Check your internet; trying again...";
+  }
   if (phase === "reconnecting") return "The interviewer lost connection. Reconnecting...";
   if (isHost && status === "waiting") return "The meeting has not started yet. Invite participants, then press Start Meeting.";
   if (!isHost && phase === "lobby") {
-    return status === "ongoing" ? "Joining the meeting..." : "You will join automatically when the interviewer starts the meeting.";
+    return status === "ongoing" ? "Joining the meeting..." : "The host has not started the interview yet. You will join automatically when the host starts.";
   }
   return isSharing ? "You are sharing your screen" : "";
 }
 
 /** Hooks ko jodta hai aur layout banata hai; asli kaam hooks aur chhote components mein hai. */
-export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
+export default function RoomScreen({ roomId, isHost, token, name, media, onToken, onRejoin }) {
   const [messages, setMessages] = useState([]);
   const [notice, setNotice] = useState("");
   const [recordOptions, setRecordOptions] = useState({ quality: "1080", reelLimit: 90, followSpotlight: false });
@@ -71,7 +76,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
     isHost,
     token,
     name,
-    getOutgoingStream: () => new MediaStream([media.audioTrack, ...media.stream.getVideoTracks()]),
+    getOutgoingStream: () => new MediaStream([media.audioTrack, media.videoTrack]),
     onChat: addMessage,
     onToken,
   });
@@ -81,11 +86,17 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
   const isActive = isHost ? !isEnded : isInside; // allowed to be here
   const isLive = isInside && status === "ongoing" && meeting.members.length > 0;
 
-  // Participant ka camera tabhi chalu hota hai jab interviewer uska invite maan le.
-  const media = useLocalMedia({
-    enabled: isActive,
-    hostMuted: Boolean(meeting.members.find((m) => m.id === meeting.selfId)?.hostMuted),
-  });
+  // A participant answered the permission question in Lobby.jsx, before connecting.
+  const isHostMuted = Boolean(meeting.members.find((m) => m.id === meeting.selfId)?.hostMuted);
+  useEffect(() => media.setHostMuted(isHostMuted), [isHostMuted]);
+  useEffect(() => {
+    if (isEnded) media.stop();
+    else if (isHost) media.start();
+  }, [isEnded, isHost]);
+  const mediaText = mediaMessage(media.problems, true);
+  useEffect(() => {
+    if (mediaText) setNotice(mediaText);
+  }, [media.problems, mediaText]);
   const canShare = isLive && Boolean(media.stream) && !meeting.presenterId;
   const [isShareOpen, setIsShareOpen] = useState(false); // phones: what to share
   const screen = useScreenShare({ canShare, onError: setNotice });
@@ -153,8 +164,11 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
     actions.setLandscape(landscape);
   }, [actions, landscape]);
   useEffect(() => {
-    actions.replaceAudioTrack(media.audioTrack);
+    actions.replaceTrack(media.audioTrack);
   }, [actions, media.audioTrack]);
+  useEffect(() => {
+    actions.replaceTrack(media.videoTrack);
+  }, [actions, media.videoTrack]);
   useEffect(() => {
     actions.setScreen(screen.screenStream);
   }, [actions, screen.screenStream]);
@@ -192,7 +206,7 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
     }
   }
 
-  const overlay = overlayFor({ isHost, phase, reason: meeting.reason, status, mediaError: media.error });
+  const overlay = overlayFor({ isHost, phase, reason: meeting.reason, status, problem: meeting.problem, attempt: meeting.attempt, onRequest: actions.requestAccess, onRetry: actions.retry, onRejoin });
 
   const showCallEnded = isHost && status === "ended";
 
@@ -228,9 +242,8 @@ export default function RoomScreen({ roomId, isHost, token, name, onToken }) {
           captureBox={captureBox}
           tiles={tiles}
           mainId={mainId}
-          note={overlay ? "" : stageNote({ isHost, phase, status, isSharing: screenTile?.isLocal })}
+          note={overlay ? "" : stageNote({ isHost, phase, status, isSharing: screenTile?.isLocal, problem: meeting.problem })}
           overlay={showCallEnded ? null : overlay}
-          onRequest={actions.requestAccess}
           audio={audio}
           onSpotlight={spotlight.toggle}
           onHostMute={isHost ? actions.setHostMuted : null}

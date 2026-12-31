@@ -10,3 +10,27 @@ export function deviceType() {
   const isTouch = window.matchMedia("(pointer: coarse)").matches;
   return isTouch && Math.min(window.screen.width, window.screen.height) < 600 ? "mobile" : "desktop";
 }
+
+const IN_APP = [
+  ["WhatsApp", /WhatsApp/i],
+  ["Instagram", /Instagram/i],
+  ["Messenger", /MessengerForiOS|FB_IAB\/Orca|FBAN\/Messenger/i],
+  ["Facebook", /FBAN|FBAV|FB_IAB/i],
+  ["LinkedIn", /LinkedInApp/i],
+  ["Telegram", /Telegram/i],
+  ["Snapchat", /Snapchat/i],
+  ["X", /Twitter/i],
+  ["WeChat", /MicroMessenger/i],
+  ["Line", /\bLine\//i],
+  ["Google app", /\bGSA\//i],
+];
+
+/** Name of the app whose built-in browser shows this page, "this app" if unknown, "" in a normal browser. */
+export function inAppBrowser(userAgent = navigator.userAgent) {
+  const known = IN_APP.find(([, pattern]) => pattern.test(userAgent));
+  if (known) return known[0];
+  const isAndroidView = /Android/i.test(userAgent) && /; wv\)/.test(userAgent);
+  // Apps on iPhone leave "Safari" out; so does this page when opened from the home screen.
+  const isAppleView = /iPhone|iPad|iPod/.test(userAgent) && /AppleWebKit/.test(userAgent) && !/Safari\//.test(userAgent) && !navigator.standalone;
+  return isAndroidView || isAppleView ? "this app" : "";
+}

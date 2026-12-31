@@ -5,6 +5,8 @@ import { createParticipantSession } from "../lib/participantSession.js";
 const INITIAL = {
   phase: "connecting",
   reason: "",
+  problem: "", // why the last attempt to join failed
+  attempt: 1,
   status: "waiting", // waiting | ongoing | ended
   startedAt: null,
   selfId: "",
@@ -17,7 +19,7 @@ const INITIAL = {
 
 const ACTIONS = [
   "start", "end", "invite", "revoke", "approve", "reject", "setHostMuted", "setRecording",
-  "requestAccess", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "setScreen", "replaceAudioTrack", "getDecodedFrames",
+  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "setScreen", "replaceTrack", "getDecodedFrames",
 ];
 
 /** Role ke hisaab se session banata hai aur uski state React ko deta hai. */

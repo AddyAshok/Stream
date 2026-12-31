@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ExitFullScreenIcon, FullScreenIcon, MicIcon, MicOffIcon, SoundIcon, SoundOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
+import { usePlaying } from "../hooks/usePlaying.js";
 import { useFullView } from "../hooks/useFullView.js";
 import { tileLook } from "../lib/tileLook.js";
 import { themeStyle } from "../lib/tileThemes.js";
@@ -67,13 +68,10 @@ export default function VideoTile({ tile, style, isMain, audio, onSpotlight, onH
   const look = tileLook(tile, size, CAN_BLUR);
   const hasBackground = look === "blur" && Boolean(stream) && videoOn;
   const readSize = (e) => setSize({ width: e.target.videoWidth, height: e.target.videoHeight });
-  // srcObject is not a React prop, so set it through the ref.
-  useEffect(() => {
-    videoRef.current.srcObject = stream;
-  }, [stream]);
-  useEffect(() => {
-    if (hasBackground) backgroundRef.current.srcObject = stream;
-  }, [hasBackground, stream]);
+  // hostMuted is also silenced here, so a modified app cannot get around the mute.
+  const isMuted = isLocal || hostMuted || !volume;
+  usePlaying(videoRef, { stream, isMuted });
+  usePlaying(backgroundRef, { stream, isMuted: true, isShown: hasBackground });
   useEffect(() => {
     videoRef.current.volume = volume;
   }, [volume]);
@@ -91,13 +89,12 @@ export default function VideoTile({ tile, style, isMain, audio, onSpotlight, onH
         {hasBackground && (
           <video ref={backgroundRef} className={`tile-background ${mirror}`} autoPlay playsInline muted aria-hidden="true" />
         )}
-        {/* hostMuted is also silenced here, so a modified app cannot get around the mute. */}
         <video
           ref={videoRef}
           autoPlay
           playsInline
           className={`tile-video ${mirror}`}
-          muted={isLocal || hostMuted || !volume}
+          muted={isMuted}
           onLoadedMetadata={readSize}
           onResize={readSize}
         />

@@ -34,7 +34,7 @@ function focusStyles(tiles, mainId, { width, height }) {
 }
 
 /** All tiles stay in one container, so changing layout never restarts a video. */
-export default function Stage({ stageRef, captureBox, tiles, mainId, note, overlay, onRequest, audio, onSpotlight, onHostMute }) {
+export default function Stage({ stageRef, captureBox, tiles, mainId, note, overlay, audio, onSpotlight, onHostMute }) {
   const areaRef = useRef(null);
   const size = useElementSize(areaRef);
   const styles = mainId ? focusStyles(tiles, mainId, size) : gridStyles(tiles, size);
@@ -56,7 +56,7 @@ export default function Stage({ stageRef, captureBox, tiles, mainId, note, overl
           );
         })}
       </div>
-      {overlay && <StatusOverlay overlay={overlay} onRequest={onRequest} />}
+      {overlay && <StatusOverlay overlay={overlay} />}
     </main>
   );
 }

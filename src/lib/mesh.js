@@ -1,4 +1,5 @@
-import { ANSWER_TIMEOUT_MS, RETRY_MS } from "../config.js";
+import { ANSWER_TIMEOUT_MS, DEAD_CONNECTION_MS, DIRECT_RETRY_MS, NO_REPLY_MS, RETRY_MS } from "../config.js";
+import { candidateTypes, logJoin } from "./joinLog.js";
 import { preferVideoCodecs, tuneVideo } from "./videoQuality.js";
 
 /**
@@ -11,11 +12,13 @@ import { preferVideoCodecs, tuneVideo } from "./videoQuality.js";
 export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
   const links = new Map(); // peer id -> { call, seq, stream, timer }
   const pending = new Map(); // peer id -> call jo member list se pehle aa gayi
+  const tries = new Map(); // peer id + seq -> answered calls that still did not connect
   let members = [];
   let self = null;
 
+  // Only connected ones: a stream exists as soon as the call is answered, before any picture can arrive.
   const publish = () =>
-    onStreams(Object.fromEntries([...links].filter(([, l]) => l.stream).map(([id, l]) => [id, l.stream])));
+    onStreams(Object.fromEntries([...links].filter(([, l]) => l.stream && l.isConnected).map(([id, l]) => [id, l.stream])));
   const findMember = (id, seq) => members.find((m) => m.id === id && m.seq === seq);
   const tune = (link) => tuneVideo(link.call?.peerConnection, members.length - 1, false);
 
@@ -30,7 +33,7 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
 
   function attach(member, call) {
     drop(member.id);
-    const link = { call, seq: member.seq, stream: null };
+    const link = { call, seq: member.seq, stream: null, isConnected: false };
     links.set(member.id, link);
     const isCurrent = () => links.get(member.id) === link;
 
@@ -42,22 +45,50 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
     }
     function onLost() {
       if (!isCurrent()) return;
+      const pc = call.peerConnection;
+      logJoin("media", `call lost or FAILED (mine: ${candidateTypes(pc?.localDescription)}, theirs: ${candidateTypes(pc?.remoteDescription)})`);
       link.stream = null;
+      link.isConnected = false;
       publish();
-      retryIn(RETRY_MS);
+      retryIn(isHopeless() ? DIRECT_RETRY_MS : RETRY_MS);
     }
 
+    const key = `${member.id}/${member.seq}`;
+    const isHopeless = () => tries.get(key) >= 3; // try less often
     if (!call) return retryIn(RETRY_MS); // signaling abhi band hai
-    retryIn(ANSWER_TIMEOUT_MS);
+    if (self.seq > member.seq) {
+      link.timer = setTimeout(() => {
+        if (!isCurrent()) return;
+        if (!call.peerConnection?.remoteDescription) return dial(member); // the call or its answer got lost
+        tries.set(key, (tries.get(key) || 0) + 1);
+        retryIn(isHopeless() ? DIRECT_RETRY_MS : ANSWER_TIMEOUT_MS - NO_REPLY_MS);
+      }, NO_REPLY_MS);
+    }
     call.on("stream", (stream) => {
       if (!isCurrent()) return;
-      clearTimeout(link.timer);
       link.stream = stream;
       publish();
-      const pc = call.peerConnection;
-      if (pc.connectionState === "connected") tune(link);
-      pc.addEventListener("connectionstatechange", () => pc.connectionState === "connected" && tune(link));
     });
+    // The retry timer runs until the call is really connected: an answered call can still be blocked.
+    let lostTimer;
+    const setConnected = (on) => {
+      if (!isCurrent() || link.isConnected === on) return;
+      link.isConnected = on;
+      publish();
+    };
+    const onState = () => {
+      const pc = call.peerConnection;
+      clearTimeout(lostTimer);
+      if (!pc || !isCurrent()) return;
+      if (pc.connectionState === "connected") {
+        clearTimeout(link.timer);
+        tries.delete(key);
+        tune(link);
+        setConnected(true);
+      } else if (pc.connectionState === "disconnected") lostTimer = setTimeout(() => setConnected(false), DEAD_CONNECTION_MS);
+    };
+    link.watch = () => call.peerConnection?.addEventListener("connectionstatechange", onState);
+    link.watch();
     call.on("close", onLost);
     call.on("error", onLost);
   }
@@ -70,6 +101,7 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
   function accept(member, call) {
     attach(member, call);
     call.answer(getOutgoingStream(), { sdpTransform: preferVideoCodecs });
+    links.get(member.id)?.watch?.(); // the connection exists only after answer()
   }
 
   return {
@@ -118,18 +150,19 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
       return Object.fromEntries(await Promise.all(counts));
     },
 
-    /** Swaps the outgoing mic track (plain <-> cleaned up) without reconnecting. */
-    replaceAudioTrack(track) {
+    /** Swaps the outgoing mic or camera track without reconnecting. */
+    replaceTrack(track) {
       if (!track) return;
       for (const { call } of links.values()) {
         const senders = call?.peerConnection?.getSenders() || [];
-        senders.find((s) => s.track?.kind === "audio")?.replaceTrack(track).catch(() => {});
+        senders.find((s) => s.track?.kind === track.kind)?.replaceTrack(track).catch(() => {});
       }
     },
 
     close() {
       members = [];
       self = null;
+      tries.clear();
       [...links.keys()].forEach(drop);
       pending.forEach((call) => call.close());
       pending.clear();

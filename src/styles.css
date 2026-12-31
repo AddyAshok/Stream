@@ -81,6 +81,17 @@ input, textarea {
 .setup-card .app-title { color: var(--accent); }
 .setup-card h1 { font-size: 24px; line-height: 1.25; margin-bottom: 8px; }
 
+/* ---- Lobby (before joining) ---- */
+.setup.lobby { align-content: center; gap: 12px; }
+.lobby-preview { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius); background: var(--tile); color: var(--muted); }
+.lobby-preview.empty { aspect-ratio: auto; padding: 14px; }
+.lobby-preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.lobby-toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lobby-toggles .btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding-inline: 8px; white-space: nowrap; }
+.lobby-toggles .icon { display: block; width: 20px; height: 20px; }
+.in-app { width: min(420px, 100%); display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--radius); background: var(--raised); }
+.support-details { max-width: 520px; font-size: 13px; }
+
 /* ---- Room layout ---- */
 .room { height: 100dvh; display: flex; flex-direction: column; }
 .room-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
@@ -180,7 +191,7 @@ input, textarea {
 .tile-frame { position: absolute; inset: var(--border); margin: auto; overflow: hidden; border-radius: 11px; background: var(--tile); }
 .tile:not(.screen) > .tile-placeholder { inset: var(--border); border-radius: 11px; }
 .tile-video, .tile-background { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.tile-video.mirrored { transform: scaleX(-1); }
+.tile-video.mirrored, .lobby-preview .mirrored { transform: scaleX(-1); }
 /* Upright phone video: the whole picture, over a blurred copy of itself or on black. */
 .tile.look-blur .tile-video, .tile.look-letterbox .tile-video { object-fit: contain; }
 .tile.look-letterbox .tile-frame { background: #000; }

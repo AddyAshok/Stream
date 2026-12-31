@@ -1,14 +1,19 @@
-const reload = () => window.location.reload();
-const REJOIN = { button: "Rejoin", action: reload };
+import { useState } from "react";
+import { JOIN_ATTEMPTS } from "../config.js";
+import { joinDetails } from "../lib/joinLog.js";
+import { copyText } from "../lib/utils.js";
+
+const REJOIN = { button: "Rejoin", action: "onRejoin" };
 
 // Participant ka phase -> stage ke upar ka message.
 const PHASES = {
   connecting: { title: "Connecting...", text: "Looking for the interview room." },
-  offline: { title: "The interviewer is not in the room yet", text: "Keep this page open. You will connect automatically when the interviewer arrives." },
+  offline: { title: "The host has not started the interview yet.", text: "This page will join automatically when the host starts." },
   denied: {
     title: "You have not been invited to this interview.",
     text: "Ask the interviewer for your invite link, or send a request from here.",
     button: "Request to join",
+    action: "onRequest",
   },
   requested: { title: "Request sent", text: "Waiting for the interviewer to approve..." },
   rejected: { title: "You have not been invited to this interview.", text: "The interviewer did not accept your request." },
@@ -25,23 +30,45 @@ const REASONS = {
   unsupported: { title: "Browser not supported", text: "Use a recent version of Chrome, Edge or Safari." },
 };
 
-/** Kaunsa message dikhana hai; andar hone par null. */
-export function overlayFor({ isHost, phase, reason, status, mediaError }) {
-  if (phase === "closed") return REASONS[reason] || REASONS.lost;
-  if (isHost && status === "ended") return null; // CallEnded.jsx
-  if (!isHost && PHASES[phase]) return PHASES[phase];
-  if (mediaError) return { title: "Camera/mic did not start", text: mediaError, button: "Try again", action: reload };
-  return null;
+// Why an attempt to join failed (lib/participantSession.js), with the next step.
+const PROBLEMS = {
+  signaling: { title: "Could not reach the interview room", text: "Check your internet and try again." },
+  ice: { title: "Your network is blocking the call", text: "Switch between Wi-Fi and mobile data, or turn off your VPN, and try again." },
+  reply: { title: "The interviewer's device did not answer", text: "Check your internet and try again. If it keeps happening, tell the interviewer." },
+};
+
+/** Kaunsa message dikhana hai; andar hone par null. actions: { onRequest, onRetry, onRejoin } */
+export function overlayFor({ isHost, phase, reason, status, problem, attempt, ...actions }) {
+  const withAction = (overlay) => ({ ...overlay, action: actions[overlay.action] });
+  if (phase === "closed") return withAction(REASONS[reason] || REASONS.lost);
+  if (isHost) return null; // after the meeting: CallEnded.jsx
+  if (problem && phase === "failed") return withAction({ ...PROBLEMS[problem], button: "Retry", action: "onRetry", hasDetails: true });
+  if (problem && phase === "connecting") {
+    return withAction({ ...PROBLEMS[problem], progress: `Still trying (${attempt} of ${JOIN_ATTEMPTS})...`, button: "Retry now", action: "onRetry" });
+  }
+  return PHASES[phase] ? withAction(PHASES[phase]) : null;
 }
 
-export default function StatusOverlay({ overlay, onRequest }) {
+/** What happened while joining, for whoever helps this person. */
+function SupportDetails() {
+  const [state, setState] = useState("");
+  const copy = async () => setState((await copyText(joinDetails())) ? "copied" : "shown");
+  return (
+    <>
+      <button className="btn small" type="button" onClick={copy}>{state === "copied" ? "Details copied" : "Copy details for support"}</button>
+      {state === "shown" && <textarea className="support-details" readOnly rows={6} aria-label="Details for support" value={joinDetails()} />}
+    </>
+  );
+}
+
+export default function StatusOverlay({ overlay }) {
   return (
     <div className="overlay" role="alert">
       <h2>{overlay.title}</h2>
       <p>{overlay.text}</p>
-      {overlay.button && (
-        <button className="btn primary" type="button" onClick={overlay.action || onRequest}>{overlay.button}</button>
-      )}
+      {overlay.progress && <p>{overlay.progress}</p>}
+      {overlay.button && <button className="btn primary" type="button" onClick={overlay.action}>{overlay.button}</button>}
+      {overlay.hasDetails && <SupportDetails />}
     </div>
   );
 }

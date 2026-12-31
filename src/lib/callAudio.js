@@ -5,13 +5,27 @@ const contextHasSink = typeof AudioContext !== "undefined" && "setSinkId" in Aud
 /** False where the browser gives no choice of speaker (for example many phones). */
 export const CAN_CHOOSE_OUTPUT = contextHasSink || elementHasSink;
 
+let unlocked = null;
+
+/** Call from a tap: iPhones only allow sound that was started by one, and Join is the last sure tap. */
+export function unlockCallAudio() {
+  if (unlocked) return;
+  try {
+    unlocked = new AudioContext({ latencyHint: "interactive" });
+    unlocked.resume().catch(() => {});
+  } catch {
+    // No Web Audio: the tiles play the sound.
+  }
+}
+
 /**
  * Plays everyone's sound: remote track -> own gain -> master gain -> speaker.
  * The tiles' <video> elements stay muted; only this graph is heard. onRunning(false) means the
  * browser has not allowed Web Audio yet, so the tiles must play the sound themselves for now.
  */
 export function createCallAudio({ onRunning }) {
-  const context = new AudioContext({ latencyHint: "interactive" });
+  const context = unlocked || new AudioContext({ latencyHint: "interactive" });
+  unlocked = null;
   const master = context.createGain();
   const channels = new Map(); // id -> { track, source, gain }
   let player = null; // <audio> with setSinkId, only where AudioContext has none

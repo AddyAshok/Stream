@@ -59,24 +59,42 @@ export const FRAME_SIZE = { min: 50, max: 100, presets: [["Small", 60], ["Medium
 export const PREVIEW_FPS = 15;
 
 // ---- Connection ----
-// NAT ke peeche wale users ke liye STUN + free public TURN servers.
-export const ICE = {
-  iceServers: [
-    { urls: "stun:stun.l.google.com:19302" },
-    {
-      urls: [
-        "turn:openrelay.metered.ca:80",
-        "turn:openrelay.metered.ca:443",
-        "turn:openrelay.metered.ca:443?transport=tcp",
-      ],
-      username: "openrelayproject",
-      credential: "openrelayproject",
-    },
-  ],
+// Set these in a .env file before "npm run build" (see .env.example). They end up in the page's
+// JavaScript, so use TURN credentials that are meant for browsers.
+const env = import.meta.env;
+export const STUN_SERVERS = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
+export const TURN = {
+  urls: (env.VITE_TURN_URLS || "").split(",").map((url) => url.trim()).filter(Boolean),
+  username: env.VITE_TURN_USERNAME || "",
+  credential: env.VITE_TURN_CREDENTIAL || "",
+  credentialsUrl: env.VITE_TURN_CREDENTIALS_URL || "", // answers with a list of ICE servers
 };
+export const TURN_FETCH_MS = 5000;
+
+/** Own PeerJS server, for example https://peer.example.com/myapp. Empty: the free public one. */
+function peerServer(address) {
+  if (!address) return {};
+  const url = new URL(address);
+  const secure = url.protocol === "https:";
+  return { host: url.hostname, port: Number(url.port) || (secure ? 443 : 80), path: url.pathname, secure };
+}
+export const PEER_SERVER = peerServer(env.VITE_PEER_SERVER);
+
+export const JOIN_TIMEOUT_MS = 15000; // longest wait for one attempt to join
+export const JOIN_ATTEMPTS = 3; // then the error stays until Retry
+// When two participants cannot connect directly, the interviewer's app passes their video on.
+export const RELAY_AFTER_MS = 6000;
+export const DIRECT_RETRY_MS = 60000; // meanwhile the direct way is tried again this often
+// The interviewer's computer encodes each passed-on video again, so more of them means smaller ones.
+export const RELAY_VIDEO = [
+  { upTo: 2, bitrate: 1_200_000, shrink: 1, fps: 30 },
+  { upTo: 6, bitrate: 500_000, shrink: 2, fps: 24 },
+  { upTo: Infinity, bitrate: 250_000, shrink: 3, fps: 15 },
+];
 
 export const RETRY_MS = 3000; // connection aur signaling retry
 export const ANSWER_TIMEOUT_MS = 20000; // itni der jawab na aaye to dobara try karo
+export const NO_REPLY_MS = 8000; // the free PeerJS server sometimes loses a message: call again after this
 export const DEAD_CONNECTION_MS = 6000; // itni der network gayab rahe to seat khaali karo
 export const HOST_GRACE_MS = 60000; // interviewer itni der gayab rahe to meeting chhod do
 export const MAX_CHAT_LENGTH = 2000;

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useState } from "react";
 import LoginScreen from "./components/LoginScreen.jsx";
-import RoomScreen from "./components/RoomScreen.jsx";
+import RoomEntry from "./components/RoomEntry.jsx";
 import SetupScreen from "./components/SetupScreen.jsx";
 import { createRoomId, isHostLoggedIn, isValidRoomId, loadName, saveName, setHostLoggedIn } from "./lib/utils.js";
 
@@ -23,26 +23,11 @@ const nameKey = isCandidate ? `candidate-${inviteToken || roomId}` : "interviewe
 export default function App() {
   const [loggedIn, setLoggedIn] = useState(isHostLoggedIn);
   const [name, setName] = useState(() => loadName(nameKey));
+  const [token, setToken] = useState(inviteToken);
 
   function changeLogin(on) {
     setHostLoggedIn(on);
     setLoggedIn(on);
-  }
-
-  // Candidate link se seedha aata hai: password nahi, pehli baar sirf naam.
-  if (isCandidate && !name) {
-    return (
-      <SetupScreen
-        heading="Join the interview"
-        hint="After your invite is checked, the browser will ask for camera and mic permission."
-        buttonText="Join"
-        defaultName=""
-        onSubmit={(value) => {
-          saveName(nameKey, value);
-          setName(value);
-        }}
-      />
-    );
   }
 
   // Naya room banane aur &h=1 wale room, dono ke liye host login zaroori hai.
@@ -73,11 +58,17 @@ export default function App() {
     );
   }
 
-  // Request approve hone par token URL mein daalo, taaki refresh ke baad bhi invite bana rahe.
-  function rememberToken(token) {
-    saveName(`candidate-${token}`, name);
-    window.history.replaceState(null, "", `?r=${roomId}&i=${token}`);
+  function changeName(value) {
+    saveName(nameKey, value);
+    setName(value);
   }
 
-  return <RoomScreen roomId={roomId} isHost={isHost} token={inviteToken} name={name || "Interviewer"} onToken={rememberToken} />;
+  // Request approve hone par token URL mein daalo, taaki refresh ke baad bhi invite bana rahe.
+  function rememberToken(next) {
+    saveName(`candidate-${next}`, name);
+    setToken(next);
+    window.history.replaceState(null, "", `?r=${roomId}&i=${next}`);
+  }
+
+  return <RoomEntry roomId={roomId} isHost={isHost} token={token} name={isHost ? name || "Interviewer" : name} onName={changeName} onToken={rememberToken} />;
 }

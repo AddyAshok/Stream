@@ -1,6 +1,6 @@
 # Video Interview
 
-Interviewer-controlled video meetings for up to 6 people, built with React 18, Vite and PeerJS. It is a static site: no backend, database or environment variables.
+Interviewer-controlled video meetings for up to 6 people, built with React 18, Vite and PeerJS. It is a static site: no backend and no database. Connection settings (TURN) come from a `.env` file at build time.
 
 ## Run and build
 
@@ -34,8 +34,35 @@ Double-clicking `dist/index.html` does not work; it has to be served.
 | Own mic and camera, screen share, chat, spotlight | Yes | Yes (the mic stays off while muted by the interviewer) |
 
 1. The interviewer logs in, creates a room, types a name and presses **Copy invite link**. Every person gets their own link, which works on one device at a time.
-2. Invited people wait in the lobby until **Start Meeting**. People without an invite can only send a request, which the interviewer approves or rejects.
+2. Invited people press **Join** and wait until **Start Meeting**. People without an invite can only send a request, which the interviewer approves or rejects.
 3. If the interviewer refreshes, the meeting continues. If they are gone for 60 seconds, everyone leaves. **End Meeting** disconnects everyone for good.
+
+## Joining
+
+A participant first sees a lobby with their name, a mic switch and a camera switch. Nothing connects before **Join**.
+
+- **Mic and camera are off** when joining. Join asks for the mic; the camera is asked for only when it is turned on.
+- **Nothing blocks joining.** With the mic blocked, the person listens. If the browser's question is not answered, **Join without mic** goes on.
+- **Host not there yet:** the page says so and joins by itself when the host starts.
+- **Problems:** each attempt has 15 seconds, and there are 3 attempts. The reason and a **Retry** button show after the first failure. After the third, trying stops until Retry is pressed or the internet comes back.
+- **Copy details for support** copies where joining failed: `permission`, `turn`, `signaling` (connection server), `room` (host not found), `ice` (network blocks the call), `reply` or `media`. The same lines are in the browser console. Invite tokens are not included.
+- **In-app browsers** (WhatsApp, Instagram, Facebook, LinkedIn and others) show a tip with **Copy link**.
+
+### When two participants cannot reach each other
+
+Everyone connects directly to everyone else. If a network blocks that between two participants, the interviewer's app passes on their video, sound and shared screen after about 6 seconds, and keeps trying the direct way. This needs extra upload and processing power on the interviewer's computer, so passed-on video gets smaller as more people need it (`RELAY_VIDEO` in `src/config.js`). A TURN server avoids the extra load.
+
+### TURN server (environment variables)
+
+Without a TURN server, people on strict office Wi-Fi or some mobile networks **cannot join**. Copy `.env.example` to `.env`, fill in A or B, and build again.
+
+| Variable | Value |
+|---|---|
+| `VITE_TURN_URLS`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL` | A: fixed credentials; addresses separated by commas. Include a `turns:...:443?transport=tcp` address |
+| `VITE_TURN_CREDENTIALS_URL` | B: address that returns ICE servers as JSON |
+| `VITE_PEER_SERVER` | Optional: your own PeerJS server |
+
+The build stops if A is only half filled in, and warns if neither is set. Dragging `dist` to Netlify Drop uses the values from the build; variables set in the Netlify dashboard have no effect on it. The values are visible in the page's JavaScript.
 
 ## Layout, spotlight and screen share
 
@@ -142,7 +169,7 @@ The preview and the reel use the same layout code (`src/lib/drawLayout.js`), so 
 The phone needs HTTPS, so test on the deployed site.
 
 1. **Laptop:** open the site, log in, create a room and allow camera and mic. Create one invite and send that link to the phone.
-2. **Phone:** open the link in Chrome (Android) or Safari (iPhone), enter a name and wait in the lobby.
+2. **Phone:** open the link in Chrome (Android) or Safari (iPhone), enter a name, press **Join**, and turn on the mic and camera.
 3. **Laptop:** press **Start Meeting**. Both tiles should be the same size.
 4. Upright, the phone tile should show a sharp person over a blurred background. Turn the phone sideways: the hint and the fit menu disappear and the video fills the tile without blur on both devices. Press **Full screen** on the phone's tile on the laptop.
 5. Share the laptop's screen. On the phone, press **Full screen** above it, then exit.
@@ -160,7 +187,7 @@ What this cannot prevent: someone who has an invite link and extracts the host p
 ## Known limits
 
 - **Free PeerJS server:** used to connect people, without any uptime guarantee. After that, media and chat go directly between browsers.
-- **TURN server:** `openrelay.metered.ca` was not working when tested on 30 December 2026. Without TURN, some office and mobile networks cannot connect. Put your own server in `ICE` in `src/config.js` and build again.
+- **TURN server:** none is included; the free public ones no longer work. See "TURN server" above.
 - **Mobile screen share:** live capture of the whole screen is not possible in Android browsers; photos, screenshots and videos can be shared instead; see "Spotlight and screen share".
 - **Recordings are saved locally,** on the interviewer's computer only, and stay in browser memory until they are stopped. If the tab crashes, the recording is lost. Use Chrome or Edge. Some players show the wrong length for `.webm` files.
 - **Allow several downloads:** the first time both files are saved, the browser may ask for permission. Choose Allow.
@@ -193,13 +220,21 @@ Everything runs in the browser; no video is uploaded. Switching between YouTube 
 
 ```
 src/
-  config.js                  password, quality, mic, recording and ICE settings
+  config.js                  password, quality, mic, recording and connection settings
   App.jsx                    picks the screen from the URL and login state
   components/                UI
   hooks/                     camera/mic, meeting, screen share, spotlight, recording
   lib/hostSession.js         the meeting authority
-  lib/participantSession.js  participant connection and reconnecting
+  components/Lobby.jsx       before joining: name, mic, camera
+  components/RoomEntry.jsx   lobby first, then the room
+  hooks/useLocalMedia.js     my mic and camera, permissions
+  lib/participantSession.js  participant connection, attempts and retry
+  lib/signaling.js           connection to the PeerJS server
+  lib/iceServers.js          STUN and TURN settings
+  lib/blankTracks.js         silence and black picture while mic or camera is off
+  lib/joinLog.js             where joining got to or failed
   lib/mesh.js                camera and mic between everyone
+  lib/relay.js               host passes video on when participants cannot connect directly
   lib/screenLinks.js         screen share connections
   lib/tileLayout.js          layout maths for the screen and the recording
   lib/tileLook.js            how phone video sits in its tile

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useFullView } from "../hooks/useFullView.js";
+import { usePlaying } from "../hooks/usePlaying.js";
 
 /** The shared screen, never cropped, with a label and a full screen button above it. */
 export default function ScreenTile({ tile, style, isMain, audio }) {
@@ -9,9 +10,8 @@ export default function ScreenTile({ tile, style, isMain, audio }) {
   const { isFull, isCovering, toggle } = useFullView(tileRef);
   const label = `${tile.name} is sharing their screen`;
 
-  useEffect(() => {
-    videoRef.current.srcObject = tile.stream;
-  }, [tile.stream]);
+  const isMuted = tile.isLocal || tile.hostMuted || !volume;
+  usePlaying(videoRef, { stream: tile.stream, isMuted });
 
   useEffect(() => {
     videoRef.current.volume = volume;
@@ -24,7 +24,7 @@ export default function ScreenTile({ tile, style, isMain, audio }) {
         <button className="btn small" type="button" onClick={toggle}>{isFull ? "Exit full screen" : "Full screen"}</button>
       </header>
       <div className="screen-body">
-        <video ref={videoRef} autoPlay playsInline muted={tile.isLocal || tile.hostMuted || !volume} />
+        <video ref={videoRef} autoPlay playsInline muted={isMuted} />
         {!tile.stream && <p className="tile-placeholder">Loading the shared screen...</p>}
       </div>
     </section>

@@ -1,4 +1,4 @@
-import { ANSWER_TIMEOUT_MS, RETRY_MS } from "../config.js";
+import { ANSWER_TIMEOUT_MS, NO_REPLY_MS, RETRY_MS } from "../config.js";
 import { preferVideoCodecs, tuneVideo } from "./videoQuality.js";
 
 export const isScreenCall = (call) => call.metadata?.kind === "screen";
@@ -44,6 +44,7 @@ export function createScreenLinks({ getPeer, onScreen }) {
     };
     if (!call) return retryIn(RETRY_MS); // signaling is reconnecting
     retryIn(ANSWER_TIMEOUT_MS);
+    setTimeout(() => outgoing.get(viewer.id) === link && !call.peerConnection?.remoteDescription && retryIn(0), NO_REPLY_MS);
     const onLost = () => outgoing.get(viewer.id) === link && retryIn(RETRY_MS);
     call.on("close", onLost);
     call.on("error", onLost);
@@ -67,9 +68,16 @@ export function createScreenLinks({ getPeer, onScreen }) {
   function watch(call) {
     stopWatching();
     incoming = call;
-    call.on("stream", (stream) => call === incoming && onScreen(stream));
+    // Shown only once connected, so the interviewer's app can help when the direct way is blocked.
+    let stream = null;
+    const show = () => call === incoming && stream && call.peerConnection?.connectionState === "connected" && onScreen(stream);
+    call.on("stream", (next) => {
+      stream = next;
+      show();
+    });
     call.on("close", () => call === incoming && stopWatching());
     call.answer();
+    call.peerConnection?.addEventListener("connectionstatechange", show);
   }
 
   function update() {

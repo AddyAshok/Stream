@@ -49,10 +49,11 @@ export function createId(length) {
 export const createRoomId = () => createId(12);
 
 /** Is browser ki pehchaan: refresh ke baad wahi participant apni jagah wapas le sakta hai. */
+let ownId = ""; // storage block ho to bhi page khula rehne tak id wahi rahe
 export function deviceId() {
-  const id = readStore("device-id") || createId(20);
-  writeStore("device-id", id);
-  return id;
+  ownId ||= readStore("device-id") || createId(20);
+  writeStore("device-id", ownId);
+  return ownId;
 }
 
 export const isValidRoomId = (id) => /^[A-Za-z0-9]{8,64}$/.test(id || "");
@@ -74,6 +75,28 @@ export function fileStamp(date = new Date()) {
   const pad = (n) => String(n).padStart(2, "0");
   const day = [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join("-");
   return `${day}-${pad(date.getHours())}${pad(date.getMinutes())}`;
+}
+
+/** In-app browsers often lack the clipboard API, so there is an older way too. */
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.cssText = "position:fixed;opacity:0";
+    document.body.append(area);
+    area.select();
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch {
+      // Not supported: the caller shows the text instead.
+    }
+    area.remove();
+    return copied;
+  }
 }
 
 export function downloadBlob(blob, filename) {

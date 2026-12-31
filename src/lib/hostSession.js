@@ -1,7 +1,8 @@
-import { MAX_CHAT_LENGTH, MAX_PARTICIPANTS } from "../config.js";
+import { JOIN_TIMEOUT_MS, MAX_CHAT_LENGTH, MAX_PARTICIPANTS } from "../config.js";
 import { createMesh } from "./mesh.js";
 import { loadRoom, saveRoom } from "./roomStore.js";
 import { deviceType } from "./device.js";
+import { createRelaySender } from "./relay.js";
 import { createScreenLinks, isScreenCall } from "./screenLinks.js";
 import { createSignaling } from "./signaling.js";
 import { cleanFit } from "./tileLook.js";
@@ -12,7 +13,7 @@ import { cleanName, createId } from "./utils.js";
  * Interviewer ka session: meeting ka "server". Saare permission faisle yahin hote hain.
  * Participant sirf request bhejta hai; status, member list, mute aur chat yahin se sabko jaate hain.
  *
- * Participant -> host: join, request, media, chat, leave
+ * Participant -> host: join, request, media, chat, relay, leave
  * Host -> participant: welcome, denied, rejected, approved, meeting, chat, closed
  */
 export function createHostSession({ roomId, name, getOutgoingStream, handlers }) {
@@ -41,8 +42,16 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     seq: nextSeq(),
   };
 
-  const mesh = createMesh({ getPeer: () => signaling.peer, getOutgoingStream, onStreams: handlers.onStreams });
-  const screens = createScreenLinks({ getPeer: () => signaling.peer, onScreen: handlers.onScreen });
+  // Passes people on to participants who cannot reach each other directly.
+  const relay = createRelaySender({ getPeer: () => signaling.peer });
+  const mesh = createMesh({ getPeer: () => signaling.peer, getOutgoingStream, onStreams: (streams) => {
+    relay.sync({ streams });
+    handlers.onStreams(streams);
+  } });
+  const screens = createScreenLinks({ getPeer: () => signaling.peer, onScreen: (screen) => {
+    relay.sync({ screen });
+    handlers.onScreen(screen);
+  } });
 
   // ---- State ----
 
@@ -78,6 +87,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     if (room.status === "ongoing" && self.ready) {
       mesh.sync(members, selfId);
       screens.sync(members, selfId, presenterId);
+      relay.sync({ members, presenterId });
     }
     handlers.onState({
       phase: online ? "joined" : "connecting",
@@ -164,6 +174,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       updatePresenter(client);
     } else if (msg.type === "fit" && client.token) client.fit = cleanFit(msg.mode);
     else if (msg.type === "orient" && client.token) client.landscape = msg.landscape === true;
+    else if (msg.type === "relay" && client.seq) return relay.want(client.id, client.seq, String(msg.source), msg.on === true);
     else if (msg.type === "chat" && client.seq) return relayChat(client, msg.text);
     else return;
     publish();
@@ -173,7 +184,16 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     if (clients.size >= 50) return conn.close(); // spam se bachao
     const client = { conn, id: conn.peer, token: null, name: "", ready: false, mic: false, video: false, seq: 0 };
     clients.add(client);
-    conn.on("open", () => closeWhenDead(conn));
+    // PeerJS says nothing when a connection never opens. Without this, failed attempts pile up
+    // until the limit above refuses everyone.
+    const giveUp = setTimeout(() => {
+      clients.delete(client);
+      conn.close();
+    }, JOIN_TIMEOUT_MS * 2);
+    conn.on("open", () => {
+      clearTimeout(giveUp);
+      closeWhenDead(conn);
+    });
     conn.on("data", (msg) => handleMessage(client, msg));
     conn.on("close", () => clients.delete(client) && publish());
   }
@@ -182,8 +202,10 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     id: selfId,
     onOpen() {
       online = true;
+      handlers.onState({ problem: "" });
       publish();
     },
+    onFail: (reason) => !online && handlers.onState({ problem: reason }),
     onUnsupported: () => handlers.onState({ phase: "closed", reason: "unsupported" }),
     onCall: (call) => (isScreenCall(call) ? screens : mesh).receive(call),
     onConnection: handleConnection,
@@ -213,6 +235,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       recording = "";
       presenterId = "";
       [...clients].forEach((c) => close(c, "ended"));
+      relay.close();
       mesh.close();
       screens.close();
       publish();
@@ -268,9 +291,10 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     },
     setScreen: screens.setLocal,
     sendChat: (text) => relayChat(self, text),
-    replaceAudioTrack: mesh.replaceAudioTrack,
+    replaceTrack: mesh.replaceTrack,
     getDecodedFrames: mesh.decodedFrames,
     destroy() {
+      relay.close();
       mesh.close();
       screens.close();
       signaling.destroy();
