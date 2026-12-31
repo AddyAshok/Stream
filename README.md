@@ -100,7 +100,7 @@ Phone users have a small menu in the controls. The choice is remembered on that 
 
 ### Landscape mode (phone held sideways)
 
-The video fills its 16:9 frame without any fit mode, on every screen, and the menu is hidden. Turning the phone upright brings the chosen mode back. This needs auto-rotate to be on. A small banner suggests turning the phone; closing it with X hides it for the session.
+The video fills its 16:9 frame without any fit mode, on every screen, and the menu is hidden. Turning the phone upright brings the chosen mode back. This needs auto-rotate to be on. During a call, a small banner suggests turning an upright phone; closing it with X hides it for that call.
 
 ### Full-screen view
 

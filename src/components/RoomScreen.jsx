@@ -31,6 +31,7 @@ import { useMemberLog } from "../hooks/useMemberLog.js";
 import { useMeeting } from "../hooks/useMeeting.js";
 import { usePhoneFit } from "../hooks/usePhoneFit.js";
 import { useRecorder } from "../hooks/useRecorder.js";
+import { useRotateTip } from "../hooks/useRotateTip.js";
 import { useScreenShare } from "../hooks/useScreenShare.js";
 import { useSlowVideos } from "../hooks/useSlowVideos.js";
 import { useSpotlight } from "../hooks/useSpotlight.js";
@@ -95,6 +96,8 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
   const isEnded = phase === "closed" || status === "ended";
   const isActive = isHost ? !isEnded : isInside; // allowed to be here
   const isLive = isInside && status === "ongoing" && meeting.members.length > 0;
+
+  const rotateTip = useRotateTip(isLive);
 
   const isHostMuted = Boolean(meeting.members.find((m) => m.id === meeting.selfId)?.hostMuted);
   useEffect(() => media.setHostMuted(isHostMuted), [isHostMuted]);
@@ -226,8 +229,8 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
         seconds={seconds}
         isRecording={meeting.recording}
       />
-      {deviceType() === "mobile" && !landscape && (
-        <HintBar storageKey="rotate-hint-closed">{STR.roomScreen.rotateYourPhoneForThe}</HintBar>
+      {rotateTip.isShown && (
+        <HintBar onClose={rotateTip.close}>{STR.roomScreen.rotateYourPhoneForThe}</HintBar>
       )}
       {isLive && !canShareWholeScreen() && deviceType() !== "mobile" && (
         <HintBar storageKey="share-hint-closed">{STR.roomScreen.thisBrowserDoesNotSupport}</HintBar>
