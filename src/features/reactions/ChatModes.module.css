@@ -1,0 +1,22 @@
+.modes { flex: none; display: grid; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bar { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.emoji { min-width: 0; min-height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 22px; line-height: 1; cursor: pointer; }
+.emoji:hover:not(:disabled) { background: var(--raised); }
+.emoji:active:not(:disabled) { transform: scale(1.2); }
+.emoji:focus-visible { outline: 2px solid var(--accent); }
+.emoji:disabled { opacity: 0.4; cursor: default; }
+
+.layer { position: fixed; inset: 0; z-index: 5; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: #fff; pointer-events: none; }
+.floating { position: absolute; display: grid; justify-items: center; font-size: 44px; line-height: 1.1; translate: -50% 0; animation: rise 3.5s ease-out forwards; }
+.floating small { max-width: 130px; padding: 1px 8px; border-radius: 99px; overflow: hidden; background: rgb(0 0 0 / 0.65); font-size: 12px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes rise {
+  0% { opacity: 0; transform: scale(0.4); }
+  10% { opacity: 1; transform: scale(1.15); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(var(--rise)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating { animation-name: show; }
+  @keyframes show { 0%, 100% { opacity: 0; } 10%, 85% { opacity: 1; } }
+}

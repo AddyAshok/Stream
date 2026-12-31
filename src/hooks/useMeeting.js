@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { showReaction } from "../features/reactions/reactions.js";
 import { createHostSession } from "../lib/hostSession.js";
 import { createParticipantSession } from "../lib/participantSession.js";
 
@@ -18,7 +19,7 @@ const INITIAL = {
 
 const ACTIONS = [
   "start", "end", "invite", "revoke", "approve", "reject", "setHostMuted", "setRecording",
-  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "setScreen", "replaceTrack", "getDecodedFrames", "getLinks",
+  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "sendReaction", "setScreen", "replaceTrack", "getDecodedFrames", "getLinks",
 ];
 
 /** Creates the session for the role and gives its state to React. */
@@ -44,6 +45,7 @@ export function useMeeting({ roomId, isHost, token, name, getOutgoingStream, onC
         onStreams: setStreams,
         onScreens: setScreens,
         onChat: (msg) => latest.current.onChat(msg),
+        onReaction: showReaction,
         onToken: (value) => latest.current.onToken(value),
       },
     });

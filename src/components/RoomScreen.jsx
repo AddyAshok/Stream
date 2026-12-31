@@ -16,6 +16,7 @@ import Sidebar from "./Sidebar.jsx";
 import Stage from "./Stage.jsx";
 import { overlayFor } from "./StatusOverlay.jsx";
 import TopBar from "./TopBar.jsx";
+import ChatModes from "../features/reactions/ChatModes.jsx";
 import { useCallAudio } from "../hooks/useCallAudio.js";
 import { useCallTimer } from "../hooks/useCallTimer.js";
 import { useChannelBadge } from "../hooks/useChannelBadge.js";
@@ -254,6 +255,15 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
           messages={messages}
           canSend={phase === "joined" && isLive}
           onSend={sendChat}
+          chatModes={
+            <ChatModes
+              canSend={phase === "joined" && isLive}
+              onReact={actions.sendReaction}
+              onChat={sendChat}
+              // Silent while this tab is recorded: the recording contains the tab's sound.
+              volume={isCapturing || audio.isSilent || audio.isAllMuted ? 0 : audio.volume ?? 1}
+            />
+          }
           count={isLive ? meeting.members.length : 0}
           people={
             <PeoplePanel

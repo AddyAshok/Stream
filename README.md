@@ -270,6 +270,12 @@ src/
   lib/formatRecorder.js      one recording: MediaRecorder and download
 ```
 
+## Reactions
+
+The Chat tab has two modes, for each person separately. In **React**, an emoji floats over everyone's videos with a short
+sound. In **Chat** (the default), it is sent as a normal chat message. Reactions are not part of recordings, and the
+host's app plays no reaction sound while it records 16:9. The code is in `src/features/reactions/`.
+
 ## Channel badge
 
 The host can put a YouTube channel name and logo on every tile: side panel > People > **Channel badge**.

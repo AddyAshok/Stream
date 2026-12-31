@@ -5,7 +5,7 @@ import { STR } from "../strings.js";
 const formatTime = (time) =>
   new Date(time).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
 
-export default function ChatPanel({ messages, canSend, onSend }) {
+export default function ChatPanel({ messages, canSend, onSend, modes }) {
   const [text, setText] = useState("");
   const listRef = useRef(null);
 
@@ -25,6 +25,7 @@ export default function ChatPanel({ messages, canSend, onSend }) {
 
   return (
     <div className="chat">
+      {modes}
       <div className="chat-list" ref={listRef} role="log" aria-label={STR.chatPanel.chatMessages} tabIndex={0}>
         {messages.length === 0 && <p className="hint">{STR.chatPanel.noMessagesYet}</p>}
         {messages.map((m) => (

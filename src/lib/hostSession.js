@@ -1,4 +1,5 @@
 import { JOIN_TIMEOUT_MS, MAX_CHAT_LENGTH, MAX_PARTICIPANTS } from "../config.js";
+import { isReaction, MIN_GAP_MS } from "../features/reactions/reactions.js";
 import { createMesh } from "./mesh.js";
 import { loadRoom, saveRoom } from "./roomStore.js";
 import { deviceType } from "./device.js";
@@ -15,8 +16,8 @@ const cleanTrackId = (id) => (typeof id === "string" ? id.slice(0, 100) : "");
  * The interviewer's session: the "server" of the meeting. Every permission is decided here.
  * Participants only send requests; status, member list, mute and chat go out from here.
  *
- * Participant -> host: join, request, media, chat, relay, leave
- * Host -> participant: welcome, denied, rejected, approved, meeting, chat, closed
+ * Participant -> host: join, request, media, chat, reaction, relay, leave
+ * Host -> participant: welcome, denied, rejected, approved, meeting, chat, reaction, closed
  */
 export function createHostSession({ roomId, name, getOutgoingStream, handlers }) {
   const selfId = `hr-${roomId}`;
@@ -151,6 +152,15 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     if (from !== self) handlers.onChat(message);
   }
 
+  /** An emoji over everyone's videos. The sender's own app already shows it. */
+  function relayReaction(from, emoji) {
+    if (!isReaction(emoji) || Date.now() - (from.reactedAt || 0) < MIN_GAP_MS) return;
+    from.reactedAt = Date.now();
+    const message = { type: "reaction", name: from.name, emoji };
+    joined().forEach((c) => c !== from && send(c, message));
+    handlers.onReaction(message);
+  }
+
   // Participant data cannot be trusted: every message is checked here.
   function handleMessage(client, msg) {
     if (!clients.has(client) || !msg || typeof msg !== "object") return;
@@ -167,6 +177,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     else if (msg.type === "orient" && client.token) client.landscape = msg.landscape === true;
     else if (msg.type === "relay" && client.seq) return relay.want(client.id, client.seq, String(msg.source), msg.on === true);
     else if (msg.type === "chat" && client.seq) return relayChat(client, msg.text);
+    else if (msg.type === "reaction" && client.seq) return relayReaction(client, msg.emoji);
     else return;
     publish();
   }
@@ -280,6 +291,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     },
     setScreen: screens.setLocal,
     sendChat: (text) => relayChat(self, text),
+    sendReaction: (emoji) => relayReaction(self, emoji),
     replaceTrack: mesh.replaceTrack,
     getDecodedFrames: mesh.decodedFrames,
     getLinks: mesh.links,

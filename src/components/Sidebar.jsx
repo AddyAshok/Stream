@@ -4,7 +4,7 @@ import NotesPanel from "./NotesPanel.jsx";
 import { STR } from "../strings.js";
 
 /** Chat, People and Notes tabs. Panels stay mounted, so a half-typed message is not lost. */
-export default function Sidebar({ isHost, roomId, messages, canSend, onSend, count, people }) {
+export default function Sidebar({ isHost, roomId, messages, canSend, onSend, chatModes, count, people }) {
   const [tab, setTab] = useState("chat");
   const [seen, setSeen] = useState(0);
   const unread = tab === "chat" ? 0 : messages.length - seen;
@@ -14,7 +14,7 @@ export default function Sidebar({ isHost, roomId, messages, canSend, onSend, cou
   }, [tab, messages.length]);
 
   const tabs = [
-    { id: "chat", label: unread ? STR.sidebar.chatNew(unread) : STR.sidebar.chat, panel: <ChatPanel messages={messages} canSend={canSend} onSend={onSend} /> },
+    { id: "chat", label: unread ? STR.sidebar.chatNew(unread) : STR.sidebar.chat, panel: <ChatPanel messages={messages} canSend={canSend} onSend={onSend} modes={chatModes} /> },
     { id: "people", label: count ? STR.sidebar.people(count) : STR.sidebar.people2, panel: people },
     // Only the interviewer gets notes.
     ...(isHost ? [{ id: "notes", label: STR.sidebar.notes, panel: <NotesPanel roomId={roomId} /> }] : []),

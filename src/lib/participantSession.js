@@ -220,6 +220,8 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       join();
     } else if (msg.type === "chat") {
       handlers.onChat(msg);
+    } else if (msg.type === "reaction") {
+      handlers.onReaction(msg);
     } else if (msg.type === "closed") {
       finish(msg.reason);
     }
@@ -260,6 +262,10 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       if (isInside()) send({ type: "fit", mode });
     },
     sendChat: (text) => send({ type: "chat", text }),
+    sendReaction(emoji) {
+      send({ type: "reaction", emoji });
+      handlers.onReaction({ emoji, name });
+    },
     setScreen: screens.setLocal,
     replaceTrack: mesh.replaceTrack,
     getLinks: async () => ({ ...(await mesh.links()), ...(await relay.links()) }),
