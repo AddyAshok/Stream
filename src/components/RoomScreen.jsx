@@ -117,7 +117,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
   const [isRecording, setIsRecording] = useState(false);
   const channel = useChannelBadge(roomId, isHost); // only on the host's screen and recordings; never sent
   const studio = useStudio({
-    badge: channel.badge,
+    badge: channel.badge?.isExample ? null : channel.badge,
     people,
     screenTiles,
     largeId: recordOptions.followSpotlight && hasSpotlight ? spotlight.spotlightId : "",
@@ -245,7 +245,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
           overlay={showCallEnded ? null : overlay}
           audio={audio}
           onSpotlight={spotlight.toggle}
-          badge={channel.badge}
+          badge={channel.badge?.isExample && (isCapturing || recorder.recording) ? null : channel.badge}
           onHostMute={isHost ? actions.setHostMuted : null}
         />
         <Sidebar
@@ -265,12 +265,12 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
               onCopy={copyInvite}
               onRevoke={actions.revoke}
             >
+              {isHost && <ChannelBadgeSettings settings={channel.settings} onChange={channel.change} isRecording={recorder.recording || recorder.starting} />}
               <RecordingOptions
                 options={recordOptions}
                 onChange={(patch) => setRecordOptions((old) => ({ ...old, ...patch }))}
                 isRecording={recorder.recording || recorder.starting}
               />
-              {isHost && <ChannelBadgeSettings settings={channel.settings} onChange={channel.change} isRecording={recorder.recording || recorder.starting} />}
             </PeoplePanel>
           }
         />

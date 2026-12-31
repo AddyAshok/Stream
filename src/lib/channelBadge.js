@@ -11,7 +11,7 @@ export const BADGE_SHAPES = ["pill", "rounded", "square"];
 
 const DEFAULTS = {
   show: true,
-  name: "", // nothing is shown until the host types a name or adds a logo
+  name: "", // until the host types one, only an example is shown, never recorded
   logo: "", // small data: URL
   position: "top-right",
   x: 100, // percent, for the custom position

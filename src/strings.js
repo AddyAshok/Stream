@@ -232,6 +232,7 @@ export const STR = {
     locked: "Locked while recording.",
     name: "Channel name",
     placeholder: "Type your channel name",
+    example: "Your channel name",
     addLogo: "Add logo",
     changeLogo: "Change logo",
     removeLogo: "Remove logo",

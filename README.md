@@ -273,6 +273,7 @@ src/
 ## Channel badge
 
 The host can put a YouTube channel name and logo on every tile: side panel > People > **Channel badge**.
+Until a name is typed, the host sees an example badge that is never recorded.
 Only the host sees it, and it is part of the host's 16:9 and 9:16 recordings. Nothing about it is sent to
 participants. The settings are saved for each room in the host's browser, and a new room starts with the last ones.
 Show or hide, the name and the logo are locked while recording. In recordings the badge moves inwards on tiles at the
