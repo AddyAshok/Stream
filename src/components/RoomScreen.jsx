@@ -17,6 +17,7 @@ import Stage from "./Stage.jsx";
 import { overlayFor } from "./StatusOverlay.jsx";
 import TopBar from "./TopBar.jsx";
 import ChatModes from "../features/reactions/ChatModes.jsx";
+import InviteControl from "../features/invites/InviteControl.jsx";
 import { drawRecordedChat } from "../features/reactions/chatInRecording.jsx";
 import { isEmojiMessage } from "../features/reactions/reactions.js";
 import { useCallAudio } from "../hooks/useCallAudio.js";
@@ -228,6 +229,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media, onToken
         count={isLive ? meeting.members.length : 0}
         seconds={seconds}
         isRecording={meeting.recording}
+        invite={<InviteControl isActive={isHost ? !isEnded : phase === "joined" && isLive} access={meeting.inviteAccess} actions={actions} />}
       />
       {rotateTip.isShown && (
         <HintBar onClose={rotateTip.close}>{STR.roomScreen.rotateYourPhoneForThe}</HintBar>

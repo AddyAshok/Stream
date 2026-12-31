@@ -1,4 +1,6 @@
 import { JOIN_TIMEOUT_MS, MAX_CHAT_LENGTH, MAX_PARTICIPANTS } from "../config.js";
+import { roomLink } from "../features/invites/links.js";
+import { createInviteRules } from "../features/invites/rules.js";
 import { isEmojiMessage, isReaction } from "../features/reactions/reactions.js";
 import { createReactionRules } from "../features/reactions/rules.js";
 import { createMesh } from "./mesh.js";
@@ -17,8 +19,8 @@ const cleanTrackId = (id) => (typeof id === "string" ? id.slice(0, 100) : "");
  * The interviewer's session: the "server" of the meeting. Every permission is decided here.
  * Participants only send requests; status, member list, mute and chat go out from here.
  *
- * Participant -> host: join, request, media, chat, reaction, relay, leave
- * Host -> participant: welcome, denied, rejected, approved, meeting, chat, reaction, closed
+ * Participant -> host: join, request, media, chat, reaction, invite, relay, leave
+ * Host -> participant: welcome, denied, rejected, approved, meeting, chat, reaction, invite-link, closed
  */
 export function createHostSession({ roomId, name, getOutgoingStream, handlers }) {
   const selfId = `hr-${roomId}`;
@@ -60,6 +62,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
 
   const findInvite = (token) => room.invites.find((i) => i.token === token);
   const reactions = createReactionRules(room, findInvite);
+  const invites = createInviteRules(room, findInvite);
   const joined = () => [...clients].filter((c) => c.seq).sort((a, b) => a.seq - b.seq);
   const memberList = () => [
     self,
@@ -84,7 +87,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     };
     for (const c of clients) {
       // People in the lobby do not get the member list, so they cannot connect to anyone.
-      if (c.token) send(c, { ...meeting, reactions: { ...reactions.allowedFor(c), isFloatingOff: !room.reactions.floating }, members: c.seq ? members : [] });
+      if (c.token) send(c, { ...meeting, reactions: { ...reactions.allowedFor(c), isFloatingOff: !room.reactions.floating }, canInvite: Boolean(c.seq) && invites.mayInvite(c), members: c.seq ? members : [] });
     }
     if (room.status === "ongoing" && self.ready) {
       mesh.sync(members, selfId);
@@ -99,6 +102,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       members,
       recording,
       reactions: { ...reactions.forHost(self, joined()), isFloatingOff: !room.reactions.floating },
+      inviteAccess: { canInvite: true, link: roomLink(roomId), settings: invites.forHost(joined()) },
       invites: room.invites.map((invite) => {
         const client = [...clients].find((c) => c.token === invite.token);
         return { ...invite, state: client ? (client.seq ? "joined" : "lobby") : "offline" };
@@ -164,6 +168,13 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     handlers.onReaction(message);
   }
 
+  /** Every step is checked here; without permission there is no link and no entry in the activity list. */
+  function handleInvite(client, action) {
+    if (room.status !== "ongoing" || !invites.mayInvite(client)) return send(client, { type: "invite-link", room: "" });
+    if (action === "link") send(client, { type: "invite-link", room: roomId });
+    else if (invites.record(client, action)) publish();
+  }
+
   // Participant data cannot be trusted: every message is checked here.
   function handleMessage(client, msg) {
     if (!clients.has(client) || !msg || typeof msg !== "object") return;
@@ -180,6 +191,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     else if (msg.type === "orient" && client.token) client.landscape = msg.landscape === true;
     else if (msg.type === "relay" && client.seq) return relay.want(client.id, client.seq, String(msg.source), msg.on === true);
     else if (msg.type === "chat" && client.seq) return relayChat(client, msg.text);
+    else if (msg.type === "invite" && client.seq) return handleInvite(client, msg.action);
     else if (msg.type === "reaction" && client.seq) return relayReaction(client, msg.emoji);
     else return;
     publish();
@@ -238,6 +250,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       if (room.status !== "ongoing") return;
       room.status = "ended";
       recording = "";
+      invites.forget();
       [...clients].forEach((c) => close(c, "ended"));
       relay.close();
       mesh.close();
@@ -273,6 +286,21 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       const invite = findInvite(joined().find((c) => c.id === id)?.token);
       if (!invite) return;
       invite.hostMuted = on;
+      publish();
+    },
+    askInviteLink() {}, // the host's app always has it
+    recordInvite(channel) {
+      if (invites.record(self, channel)) publish();
+    },
+    setInviteMode(mode) {
+      invites.setMode(mode);
+      publish();
+    },
+    /** Saved on the invite, like setHostMuted. */
+    setMayInvite(id, on) {
+      const invite = findInvite(joined().find((c) => c.id === id)?.token);
+      if (!invite) return;
+      invite.mayInvite = on;
       publish();
     },
     setReactionSettings(patch) {

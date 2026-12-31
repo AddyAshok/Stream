@@ -10,13 +10,14 @@ const STATUS_TEXT = {
   outside: STR.topBar.notJoined,
 };
 
-export default function TopBar({ isHost, status, count, seconds, isRecording }) {
+export default function TopBar({ isHost, status, count, seconds, isRecording, invite }) {
   return (
     <header className="topbar">
       <h1 className="app-title">{STR.common.videoInterview}</h1>
       <span className="role">{isHost ? STR.common.interviewer : STR.topBar.candidate}</span>
       <span className={`pill ${status}`} role="status">{STATUS_TEXT[status]}</span>
       <span className="topbar-end">
+        {invite}
         {isRecording && <span className="rec">{STR.common.rec}</span>}
         {count > 0 && <span className="count">{count}/{MAX_PARTICIPANTS} {STR.topBar.people}</span>}
         <span className="timer" role="timer" aria-label={STR.topBar.meetingTime}>{formatDuration(seconds)}</span>

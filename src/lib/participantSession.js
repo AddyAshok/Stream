@@ -1,3 +1,4 @@
+import { roomLink } from "../features/invites/links.js";
 import { cleanAllowed } from "../features/reactions/rules.js";
 import { HOST_GRACE_MS, JOIN_ATTEMPTS, JOIN_TIMEOUT_MS, RETRY_MS } from "../config.js";
 import { createMesh } from "./mesh.js";
@@ -188,6 +189,8 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     next.on("error", () => next === conn && !next.open && next.peerConnection?.iceConnectionState === "failed" && fail("ice", describe(next)));
   }
 
+  let inviteAccess = { canInvite: false, link: "" }; // only about me
+
   function handleMessage(msg) {
     if (msg.type === "welcome") {
       clearInterval(graceTimer);
@@ -202,7 +205,10 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       mesh.sync(msg.members, selfId);
       screens.sync(msg.members, selfId);
       relay.sync(msg.members, selfId);
+      const canInvite = inside && msg.canInvite === true;
+      if (canInvite !== inviteAccess.canInvite) inviteAccess = { canInvite, link: "" };
       setPhase(inside ? "joined" : "lobby", {
+        inviteAccess,
         status: msg.status,
         startedAt: msg.status === "ongoing" ? Date.now() - msg.elapsed : null,
         selfId,
@@ -222,6 +228,9 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       join();
     } else if (msg.type === "chat") {
       handlers.onChat(msg);
+    } else if (msg.type === "invite-link") {
+      inviteAccess = { canInvite: Boolean(msg.room), link: msg.room ? roomLink(roomId) : "" };
+      handlers.onState({ inviteAccess });
     } else if (msg.type === "reaction") {
       handlers.onReaction(msg);
     } else if (msg.type === "closed") {
@@ -264,6 +273,8 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       if (isInside()) send({ type: "fit", mode });
     },
     sendChat: (text) => send({ type: "chat", text }),
+    askInviteLink: () => send({ type: "invite", action: "link" }),
+    recordInvite: (channel) => send({ type: "invite", action: channel }), // never the number or address
     sendReaction(emoji) {
       send({ type: "reaction", emoji });
       handlers.onReaction({ emoji, name });

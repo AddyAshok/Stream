@@ -48,6 +48,12 @@ A participant first sees a lobby with their name, a mic switch and a camera swit
 - **Copy details for support** copies where joining failed: `permission`, `turn`, `signaling` (connection server), `room` (host not found), `ice` (network blocks the call), `reply` or `media`. The same lines are in the browser console. Invite tokens are not included.
 - **In-app browsers** (WhatsApp, Instagram, Facebook, LinkedIn and others) show a tip with **Copy link**.
 
+### Invite button
+
+**Invite** in the header opens a popup with the room link: copy it, share it on WhatsApp, or send it by email. The app only opens the other app; the person presses Send. The link is the same for everyone, and whoever opens it asks to join and waits for the interviewer. The interviewer's own invite links by name work as before and need no approval.
+
+The interviewer always has the button and sets **Invite permissions** in the popup: only host (normal), selected participants, or all. Others do not get the button at all. The interviewer's app checks every request (`src/features/invites/rules.js`). The list of sent invites has the name, WhatsApp or email, and the time; it is kept in memory until the call ends or the interviewer refreshes. Phone numbers and addresses never leave the popup.
+
 ### When two participants cannot reach each other
 
 Everyone connects directly to everyone else. If a network blocks that between two participants, the interviewer's app passes on their video, sound and shared screen after about 6 seconds, and keeps trying the direct way. This needs extra upload and processing power on the interviewer's computer, so passed-on video gets smaller as more people need it (`RELAY_VIDEO` in `src/config.js`). A TURN server avoids the extra load.

@@ -1,0 +1,28 @@
+.button.button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; margin-block: -6px; padding: 0 12px; } /* the header keeps its height */
+.popup { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); }
+.popup::backdrop { background: rgb(0 0 0 / 0.65); }
+.body { display: grid; gap: 12px; padding: 18px; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.header h2 { font-size: 18px; }
+.consent { padding: 8px 12px; border-radius: var(--radius); background: var(--raised); color: var(--warn); font-size: 14px; font-weight: 600; }
+.copied { overflow-wrap: anywhere; color: var(--accent); font-size: 14px; }
+.copied:empty { display: none; }
+.share { display: grid; gap: 6px; }
+.share label { display: grid; grid-template-columns: auto 1fr; gap: 4px 6px; font-size: 14px; }
+.share input { grid-column: 1 / -1; }
+.share a { text-align: center; text-decoration: none; }
+.share a[aria-disabled="true"] { opacity: 0.5; }
+.section { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); }
+.section legend { float: left; margin-bottom: 2px; padding: 0; font-weight: 700; }
+.section h3 { font-size: 16px; }
+.people { display: flex; flex-wrap: wrap; gap: 6px; }
+.people button { overflow-wrap: anywhere; }
+.activity { display: grid; gap: 4px; max-height: 160px; margin: 0; padding: 0; overflow-y: auto; list-style: none; font-size: 14px; }
+.activity li { display: flex; justify-content: space-between; gap: 12px; }
+.activity li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+
+/* Phones: only the icon, so the header stays one line. */
+@media (max-width: 480px) {
+  .button.button { padding: 0 9px; }
+  .button span { display: none; }
+}
