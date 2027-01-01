@@ -1,3 +1,4 @@
+import { NO_LOOKS } from "../features/looks/list.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NO_LAYOUT } from "../features/layout/rules.js";
 import { showReaction } from "../features/reactions/reactions.js";
@@ -19,6 +20,7 @@ const INITIAL = {
   inviteAccess: { canInvite: false, link: "" }, // see features/invites/rules.js
   filterAccess: { canUse: false }, // for the host also settings; see features/filters/rules.js
   arAccess: { isOff: false, isHeld: false, max: 100, chosen: null }, // see features/ar/rules.js
+  lookAccess: NO_LOOKS, // see features/looks/rules.js
   backgroundAccess: { canUse: false, chosen: "", isHeld: false }, // the same; see features/backgrounds/rules.js
   layout: NO_LAYOUT, // the host's layout; see features/layout/rules.js
   invites: [], // interviewer only
@@ -27,7 +29,7 @@ const INITIAL = {
 
 const ACTIONS = [
   "start", "end", "invite", "revoke", "approve", "reject", "setHostMuted", "setRecording",
-  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "sendReaction", "sendSpecial", "askInviteLink", "recordInvite", "setInviteMode", "setMayInvite", "setFilter", "setMayFilter", "setAllMayFilter", "setFiltersInRecording", "setAr", "setArMax", "setArOff", "setBackground", "setMayChangeBackground", "setAllMayChangeBackground", "setBackgroundsInRecording", "setLayoutSizes", "setVideoFrame", "setTileHidden", "setLayoutOption", "setReactionSettings", "setReactionsBlocked", "setScreen", "replaceTrack", "getDecodedFrames", "getLinks",
+  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "sendReaction", "sendSpecial", "askInviteLink", "recordInvite", "setInviteMode", "setMayInvite", "setFilter", "setMayFilter", "setAllMayFilter", "setFiltersInRecording", "setAr", "setArMax", "setArOff", "setLook", "setLooksOff", "setTints", "setBackground", "setMayChangeBackground", "setAllMayChangeBackground", "setBackgroundsInRecording", "setLayoutSizes", "setVideoFrame", "setTileHidden", "setLayoutOption", "setReactionSettings", "setReactionsBlocked", "setScreen", "replaceTrack", "getDecodedFrames", "getLinks",
 ];
 
 /** Creates the session for the role and gives its state to React. */

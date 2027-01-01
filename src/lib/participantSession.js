@@ -1,4 +1,5 @@
 import { arFilterOf, cleanLevel } from "../features/ar/list.js";
+import { cleanLookAccess } from "../features/looks/list.js";
 import { cleanShared } from "../features/layout/rules.js";
 import { roomLink } from "../features/invites/links.js";
 import { cleanAllowed } from "../features/reactions/rules.js";
@@ -30,6 +31,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
   let media = { ready: false, mic: false, video: false, screen: "" };
   let hd = isStrongComputer(); // I can show 1080p; see callQuality.js
   let ar = null; // { id, level }, like filter
+  let looks = {}; // pack -> { id, level }, like filter
   let background = ""; // like filter
   let filter = ""; // the one I chose; the interviewer's app decides if I get it
   let landscape = false; // my phone is held sideways
@@ -225,6 +227,9 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       const arAccess = { isOff: msg.ar?.isOff === true, isHeld: msg.ar?.isHeld === true, max: cleanLevel(msg.ar?.max ?? 100), chosen: cleanChosen(msg.ar?.chosen) };
       if (inside && (!canFilter || arAccess.isOff)) ar = null;
       else if (inside && ar && phase !== "joined" && !arAccess.chosen) send({ type: "ar", ...ar });
+      const lookAccess = cleanLookAccess(msg.looks);
+      if (inside && !canFilter) looks = {};
+      else if (inside && phase !== "joined") for (const [pack, look] of Object.entries(looks)) if (look && !lookAccess.chosen[pack]) send({ type: "look", pack, ...look });
       const backgroundAccess = { canUse: inside && msg.background?.canUse === true, isHeld: msg.background?.isHeld === true, chosen: String(msg.background?.chosen || "") };
       if (inside && !backgroundAccess.canUse) background = "";
       else if (inside && background && phase !== "joined" && !backgroundAccess.chosen) send({ type: "background", id: background });
@@ -237,6 +242,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
         inviteAccess,
         filterAccess: { canUse: canFilter },
         arAccess,
+        lookAccess,
         backgroundAccess,
         status: msg.status,
         startedAt: msg.status === "ongoing" ? Date.now() - msg.elapsed : null,
@@ -311,6 +317,10 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     setAr(id, level) {
       ar = id ? { id, level } : null;
       send({ type: "ar", id, level });
+    },
+    setLook(pack, id, level) {
+      looks = { ...looks, [pack]: id ? { id, level } : null };
+      send({ type: "look", pack, id, level });
     },
     setBackground(id) {
       background = id;

@@ -6,13 +6,13 @@
  *
  * isReady(): false drops pictures. paint(frame, isSearch): returns the canvas to send; isSearch: look for
  * the person now, which is the slow part, or use the last result. maxEvery: search at least in every so many pictures.
+ * minRate: pictures per second; less for 3 seconds is too slow.
  */
-const MIN_RATE = 15; // pictures per second
 const SLOW_SECONDS = 3;
 
 export const fail = (err) => self.postMessage({ failed: String(err?.message || err) });
 
-export function createVideoLoop({ isReady, paint, maxEvery = 2 }) {
+export function createVideoLoop({ isReady, paint, maxEvery = 2, minRate = 15 }) {
   let writer = null;
   let reader = null;
   let run = 0;
@@ -62,7 +62,7 @@ export function createVideoLoop({ isReady, paint, maxEvery = 2 }) {
       if (ms < 1000) continue;
       // A slow camera alone is no reason to stop: this thread must also have been busy.
       const isBusy = busy / ms > 0.6;
-      slow = (pictures * 1000) / ms < MIN_RATE && isBusy ? slow + 1 : 0;
+      slow = (pictures * 1000) / ms < minRate && isBusy ? slow + 1 : 0;
       // Too much for every picture: search in every second one, or less often. Back when that is easy.
       const cost = busy / pictures;
       if (cost > 28) every = Math.min(every + 1, maxEvery);

@@ -21,6 +21,7 @@ export function buildTiles({ meeting, isHost, name, media, fit, landscape, isMir
     isSharing: Boolean(member?.screen),
     filter: member?.filter || "", // see features/filters/list.js
     ar: member?.ar || "", // already in the video; see features/ar
+    looks: member?.looks || [], // the same: [enhance, natural]; see features/looks
     background: member?.background || "", // already in the video; see features/backgrounds
     mirrored: isMirrored,
   });
@@ -47,6 +48,7 @@ export function buildTiles({ meeting, isHost, name, media, fit, landscape, isMir
       isSharing: Boolean(member.screen),
       filter: member.filter || "",
       ar: member.ar || "",
+      looks: member.looks || [],
       background: member.background || "",
       mirrored: false,
     };

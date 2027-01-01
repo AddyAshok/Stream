@@ -1,6 +1,7 @@
 import { JOIN_TIMEOUT_MS, MAX_CHAT_LENGTH, MAX_PARTICIPANTS } from "../config.js";
 import { roomLink } from "../features/invites/links.js";
 import { createArRules } from "../features/ar/rules.js";
+import { createLookRules } from "../features/looks/rules.js";
 import { createBackgroundRules } from "../features/backgrounds/rules.js";
 import { createFilterRules } from "../features/filters/rules.js";
 import { createInviteRules } from "../features/invites/rules.js";
@@ -25,7 +26,7 @@ const cleanTrackId = (id) => (typeof id === "string" ? id.slice(0, 100) : "");
  * The interviewer's session: the "server" of the meeting. Every permission is decided here.
  * Participants only send requests; status, member list, mute and chat go out from here.
  *
- * Participant -> host: join, request, media, filter, ar, background, chat, reaction, invite, relay, leave
+ * Participant -> host: join, request, media, filter, ar, look, background, chat, reaction, invite, relay, leave
  * Host -> participant: welcome, denied, rejected, approved, meeting, chat, reaction, special, invite-link, closed
  */
 export function createHostSession({ roomId, name, getOutgoingStream, handlers }) {
@@ -77,10 +78,13 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   const invites = createInviteRules(room, findInvite);
   const filters = createFilterRules(room, findInvite);
   const ar = createArRules(room, findInvite, filters.mayUse);
+  const looks = createLookRules(room, filters.mayUse);
   /** Taking the permission away also removes the filters at once, and they do not come back by themselves. */
   function allowFilters(client, on) {
     filters.allow(client, on);
-    if (!on) ar.choose(client, "");
+    if (on) return;
+    ar.choose(client, "");
+    looks.clear(client);
   }
   const backgrounds = createBackgroundRules(room, findInvite);
   const layout = createLayoutRules(room);
@@ -92,10 +96,10 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     return invite?.key || "";
   }
   const memberList = () => [
-    { ...self, ar: ar.of(self) },
-    ...joined().map((c) => ({ ...c, filter: filters.of(c), ar: ar.of(c), background: backgrounds.of(c), key: keyOf(c.token), isHost: false, hostMuted: Boolean(findInvite(c.token)?.hostMuted) })),
-  ].map(({ id, key, name, isHost, deviceType: type, fit, landscape, mic, video, screen, hostMuted, hd, filter, ar: arFilter, background, seq }) => ({
-    id, key, name, isHost, deviceType: type, fit: cleanFit(fit), landscape: landscape === true, mic, video, screen, hostMuted, hd: hd === true, filter: filter || "", ar: (!ar.isHeld(Boolean(recording)) && arFilter?.id) || "", background: (!backgrounds.isHeld(Boolean(recording)) && background) || "", seq,
+    { ...self, ar: ar.of(self), looks: looks.of(self) },
+    ...joined().map((c) => ({ ...c, filter: filters.of(c), ar: ar.of(c), looks: looks.of(c), background: backgrounds.of(c), key: keyOf(c.token), isHost: false, hostMuted: Boolean(findInvite(c.token)?.hostMuted) })),
+  ].map(({ id, key, name, isHost, deviceType: type, fit, landscape, mic, video, screen, hostMuted, hd, filter, ar: arFilter, looks: chosenLooks, background, seq }) => ({
+    id, key, name, isHost, deviceType: type, fit: cleanFit(fit), landscape: landscape === true, mic, video, screen, hostMuted, hd: hd === true, filter: filter || "", ar: (!ar.isHeld(Boolean(recording)) && arFilter?.id) || "", looks: looks.isHeld(Boolean(recording)) ? [] : Object.values(chosenLooks).map((l) => l?.id || ""), background: (!backgrounds.isHeld(Boolean(recording)) && background) || "", seq,
   }));
 
   /** What someone needs to know about their own background. isHeld: off for everyone during this recording. */
@@ -117,7 +121,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     };
     for (const c of clients) {
       // People in the lobby do not get the member list, so they cannot connect to anyone.
-      if (c.token) send(c, { ...meeting, reactions: { ...reactions.allowedFor(c), isFloatingOff: !room.reactions.floating }, canInvite: Boolean(c.seq) && invites.mayInvite(c), canFilter: Boolean(c.seq) && filters.mayUse(c), ar: ar.forPerson(c, Boolean(recording)), background: backgroundFor(c, Boolean(c.seq) && backgrounds.mayUse(c)), ...(c.seq && { layout: layout.forEveryone() }), members: c.seq ? members : [] });
+      if (c.token) send(c, { ...meeting, reactions: { ...reactions.allowedFor(c), isFloatingOff: !room.reactions.floating }, canInvite: Boolean(c.seq) && invites.mayInvite(c), canFilter: Boolean(c.seq) && filters.mayUse(c), ar: ar.forPerson(c, Boolean(recording)), looks: looks.forPerson(c, Boolean(recording)), background: backgroundFor(c, Boolean(c.seq) && backgrounds.mayUse(c)), ...(c.seq && { layout: layout.forEveryone() }), members: c.seq ? members : [] });
     }
     if (room.status === "ongoing" && self.ready) {
       mesh.sync(members, selfId);
@@ -133,8 +137,9 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       recording,
       reactions: { ...reactions.forHost(self, joined()), isFloatingOff: !room.reactions.floating },
       inviteAccess: { canInvite: true, link: roomLink(roomId), settings: invites.forHost(joined()) },
-      filterAccess: { canUse: true, settings: { ...filters.forHost(joined()), ar: ar.forHost(joined()) } },
+      filterAccess: { canUse: true, settings: { ...filters.forHost(joined()), ar: ar.forHost(joined()), looks: looks.forHost(joined()) } },
       arAccess: ar.forPerson(self, Boolean(recording)),
+      lookAccess: looks.forPerson(self, Boolean(recording)),
       backgroundAccess: { ...backgroundFor(self, true), settings: backgrounds.forHost(joined()) },
       layout: layout.forHost(),
       invites: room.invites.map((invite) => {
@@ -238,6 +243,8 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       if (!filters.choose(client, msg.id)) return;
     } else if (msg.type === "ar" && client.seq) {
       if (!ar.choose(client, msg.id, msg.level)) return;
+    } else if (msg.type === "look" && client.seq) {
+      if (!looks.choose(client, msg.pack, msg.id, msg.level)) return;
     } else if (msg.type === "background" && client.seq) {
       if (!backgrounds.choose(client, msg.id)) return;
     }
@@ -386,6 +393,17 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     },
     setArOff(isOff) {
       ar.setOff(isOff, [self, ...joined()]);
+      publish();
+    },
+    setLook(pack, id, level) {
+      if (looks.choose(self, pack, id, level)) publish();
+    },
+    setLooksOff(isOff) {
+      looks.setOff(isOff);
+      publish();
+    },
+    setTints(tints) {
+      looks.setTints(tints);
       publish();
     },
     setBackground(id) {

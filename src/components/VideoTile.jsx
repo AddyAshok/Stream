@@ -126,6 +126,8 @@ export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSp
         {tile.isSharing && <p className="tile-sharing"><ShareIcon />{STR.videoTile.screenSharing}</p>}
         {hasFilter && !isCaptured && <p className="tile-badge">Filter on</p>}
         {tile.ar && videoOn && !isCaptured && <p className="tile-badge">AR on</p>}
+        {tile.looks?.[0] && videoOn && !isCaptured && <p className="tile-badge">Enhanced</p>}
+        {tile.looks?.[1] && videoOn && !isCaptured && <p className="tile-badge">Natural</p>}
         {tile.background && videoOn && !isCaptured && <p className="tile-badge">BG on</p>}
         {isOutOfRecording && !isCaptured && <p className="tile-badge">Hidden from recording</p>}
         <p className="tile-badge">

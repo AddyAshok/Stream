@@ -348,6 +348,16 @@ The code is in `src/features/specials/`: `specials.js` has the list, `Character.
 - **Slow devices:** filters first work at a smaller size. Below 20 pictures per second for more than 3 seconds they pause on that device, with a message. Choosing a filter tries again. Blur background is then no longer offered in that tab.
 - Sunglasses and the party hat have a fixed place; they do not follow the face.
 
+## Enhance pack and Natural pack 2
+
+- Two more tabs in the **Filters** window: 20 looks (10 cinematic, 10 for the skin) and 17 natural corrections, each with an **Intensity** from 0 to 100. One from each pack at a time; also together with the other filters. The limit at 100 is fixed in `src/features/looks/shaders.js`.
+- **Host control:** the same list **Who can use filters**. In the tabs also a line for each participant, **Turn off Enhance and Natural for everyone** (chosen looks are hidden and come back when it is on again) and the two colors of **Gradient tint**. The rules run in the host's app (`src/features/looks/rules.js`).
+- **Where it is made:** once, on the person's own device, before the video is sent, with the same size and quality settings. Nothing goes to a server.
+- **Devices:** all browsers with WebGL 2, also iPhone. Fast devices with Chrome or Edge find the face and person, so skin looks change only the skin. Other devices get everything, with those looks marked **Basic**: gentle, on the whole picture. Weak devices (under 4 processor threads or 4 GB) get the 20 looks and 5 of the corrections; a button explains why.
+- **Too slow:** under 20 pictures per second for 3 seconds because of the device, and the packs stop with a message. When the call needs the power, they stop after the background and the AR filter.
+- **Recordings:** they look like the call. With **Show filters in recordings** off, the packs are off for everyone **while recording, in the call too**, and come back afterwards.
+- To add a look: a line in `src/features/looks/list.js`, its drawing in `shaders.js` and a small picture in `public/looks`.
+
 ## AR filters
 
 - In the **Filters** window, tab **AR filters**: 26 filters in 7 groups that follow the face. One at a time per person, with an **Intensity** from 0 (nothing) to 100. Face shape changes are at most 20 percent, also at 100. All drawings are our own code (`src/features/ar/art.js`, `painter.js`).
