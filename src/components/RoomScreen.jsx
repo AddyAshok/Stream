@@ -19,6 +19,9 @@ import TopBar from "./TopBar.jsx";
 import ChatModes from "../features/reactions/ChatModes.jsx";
 import SpecialEffects from "../features/specials/SpecialEffects.jsx";
 import SpecialsButton from "../features/specials/SpecialsButton.jsx";
+import { startAr } from "../features/ar/engine.js";
+import BackgroundPanel from "../features/backgrounds/BackgroundPanel.jsx";
+import { startBackground } from "../features/backgrounds/engine.js";
 import FiltersPanel from "../features/filters/FiltersPanel.jsx";
 import { useFilterPaused } from "../features/filters/FilterView.jsx";
 import { useBackgroundBlur } from "../features/filters/useBackgroundBlur.js";
@@ -48,6 +51,7 @@ import { useRotateTip } from "../hooks/useRotateTip.js";
 import { useScreenShare } from "../hooks/useScreenShare.js";
 import { useSlowVideos } from "../hooks/useSlowVideos.js";
 import { useSpotlight } from "../hooks/useSpotlight.js";
+import { useVideoEffect } from "../hooks/useVideoEffect.js";
 import { useStudio } from "../hooks/useStudio.js";
 import { useStageHeight } from "../hooks/useStageHeight.js";
 import { useViewMode } from "../hooks/useViewMode.js";
@@ -56,6 +60,8 @@ import { canShareWholeScreen, deviceType } from "../lib/device.js";
 import { inviteLink } from "../lib/utils.js";
 import { STR } from "../strings.js";
 
+const AR_PAUSED = "AR filter paused to keep the video smooth.";
+const BACKGROUND_PAUSED = "Background paused to keep the video smooth.";
 const FILTER_PAUSED = "Filter paused to keep the video smooth.";
 
 /** Status in the top bar. "outside" = the meeting may be running, but this user is not in it. */
@@ -106,14 +112,37 @@ export default function RoomScreen({ roomId, isHost, token, name, media: devices
     onToken,
   });
   const { actions, phase, status } = meeting;
-  // My mic and camera; with the filter "Blur background", the video has it before it is sent.
-  const ownFilter = meeting.members.find((m) => m.id === meeting.selfId)?.filter || "";
-  const media = useBackgroundBlur({
+  // My mic and camera. Another background, the filter "Blur background" and an AR filter are in the video before it is sent.
+  const { filter: ownFilter = "", ar: ownAr = "", background: ownBackground = "" } = meeting.members.find((m) => m.id === meeting.selfId) || {};
+  const withBackground = useVideoEffect({
     media: devices,
-    isOn: ownFilter === "blur" && devices.camOn,
+    name: "Background",
+    order: 1,
+    settings: ownBackground,
+    start: startBackground,
+    onStop: (reason) => {
+      actions.setBackground("");
+      setNotice(reason === "slow" ? BACKGROUND_PAUSED : "The background could not start. Your normal camera is on.");
+    },
+  });
+  const withBlur = useBackgroundBlur({
+    media: withBackground,
+    isOn: ownFilter === "blur" && devices.camOn && !ownBackground,
     onStop: () => {
       actions.setFilter("");
       setNotice(FILTER_PAUSED);
+    },
+  });
+  const { chosen: chosenAr, isHeld: isArHeld } = meeting.arAccess;
+  const media = useVideoEffect({
+    media: withBlur,
+    name: "AR filter",
+    order: 2,
+    settings: ownAr ? chosenAr : null,
+    start: startAr,
+    onStop: (reason) => {
+      actions.setAr("");
+      setNotice(reason === "slow" ? AR_PAUSED : "The AR filter could not start. Your normal camera is on.");
     },
   });
   latestMedia.current = media;
@@ -177,6 +206,20 @@ export default function RoomScreen({ roomId, isHost, token, name, media: devices
   useEffect(() => {
     if (!hasFilters) setFiltersAnchor(null);
   }, [hasFilters]);
+  const [backgroundAnchor, setBackgroundAnchor] = useState(null); // the same for backgrounds
+  const { canUse: canBackground, chosen: chosenBackground, isHeld: isBackgroundHeld, settings: backgroundSettings } = meeting.backgroundAccess;
+  const hasBackgrounds = isLive && phase === "joined" && canBackground;
+  useEffect(() => {
+    if (!hasBackgrounds) setBackgroundAnchor(null);
+  }, [hasBackgrounds]);
+  const isMineHeld = isBackgroundHeld && Boolean(chosenBackground);
+  useEffect(() => {
+    if (isMineHeld) setNotice("Backgrounds are off during this recording. Your real background is visible.");
+  }, [isMineHeld]);
+  const isMyArHeld = isArHeld && Boolean(chosenAr);
+  useEffect(() => {
+    if (isMyArHeld) setNotice("AR filters are off during this recording.");
+  }, [isMyArHeld]);
   const [popup, setPopup] = useState(null); // { anchor, tile }: a tile's menu, or without tile the layout panel
   const channel = useChannelBadge(roomId, isHost); // only on the host's screen and recordings; never sent
   const isChatRecorded = Boolean(meeting.reactions.settings?.chatInRecording); // the host's choice, normally off
@@ -247,7 +290,7 @@ export default function RoomScreen({ roomId, isHost, token, name, media: devices
   }, [actions, media.audioTrack]);
   useEffect(() => {
     actions.replaceTrack(media.videoTrack);
-  }, [actions, media.videoTrack]);
+  }, [actions, media.videoTrack, media.camTrack]); // camTrack: the camera behind a changed background
   useEffect(() => {
     actions.setScreen(screen.screenStream);
   }, [actions, screen.screenStream]);
@@ -409,10 +452,11 @@ export default function RoomScreen({ roomId, isHost, token, name, media: devices
       <p className="sr-only" aria-live="polite">{audio.message}</p>
       {audio.needsTap && !isCapturing && <button className="btn primary enable-audio" type="button">{STR.roomScreen.tapToEnableAudio}</button>}
       {isDebugOpen && !isCapturing && <DebugPanel meeting={meeting} audio={audio} onClose={closeDebug} />}
-      <Controls isFiltersOpen={Boolean(filtersAnchor)} onFilters={isHost || hasFilters ? (anchor) => setFiltersAnchor((old) => (old ? null : anchor)) : null} isLayoutOpen={Boolean(popup && !popup.tile)} onLayout={(anchor) => setPopup((old) => (old && !old.tile ? null : { anchor }))} audio={audio} audioButtonRef={audioButtonRef} isAudioOpen={isAudioOpen} onAudio={() => setIsAudioOpen((open) => !open)} isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} color={people.find((t) => t.isLocal)?.color} landscape={landscape} fit={fit} onFit={setFit} onPreview={() => setIsPreviewOpen(true)} onPhoneShare={() => setIsShareOpen(true)} onReact={openChat("react")} onChat={openChat("chat")} unread={unread} onInvite={isHost && isCompact ? () => setIsInviting((on) => !on) : null} />
+      <Controls isBackgroundOpen={Boolean(backgroundAnchor)} onBackground={isHost || hasBackgrounds ? (anchor) => setBackgroundAnchor((old) => (old ? null : anchor)) : null} isFiltersOpen={Boolean(filtersAnchor)} onFilters={isHost || hasFilters ? (anchor) => setFiltersAnchor((old) => (old ? null : anchor)) : null} isLayoutOpen={Boolean(popup && !popup.tile)} onLayout={(anchor) => setPopup((old) => (old && !old.tile ? null : { anchor }))} audio={audio} audioButtonRef={audioButtonRef} isAudioOpen={isAudioOpen} onAudio={() => setIsAudioOpen((open) => !open)} isHost={isHost} meeting={meeting} media={media} screen={screen} recorder={recorder} view={view} isLive={isLive} canShare={canShare} canLeave={isInside} color={people.find((t) => t.isLocal)?.color} landscape={landscape} fit={fit} onFit={setFit} onPreview={() => setIsPreviewOpen(true)} onPhoneShare={() => setIsShareOpen(true)} onReact={openChat("react")} onChat={openChat("chat")} unread={unread} onInvite={isHost && isCompact ? () => setIsInviting((on) => !on) : null} />
       {isMicHelpOpen && isTouch && micProblem && isActive && <MicHelp problem={micProblem} onRetry={media.toggleMic} onClose={() => setIsMicHelpOpen(false)} />}
       {isAudioOpen && isActive && !isCapturing && <AudioMenu audio={audio} anchorRef={audioButtonRef} onClose={() => setIsAudioOpen(false)} />}
-      {filtersAnchor && hasFilters && <FiltersPanel filter={ownFilter} settings={filterSettings} actions={actions} isCameraOn={media.camOn} anchor={filtersAnchor} onClose={() => setFiltersAnchor(null)} />}
+      {filtersAnchor && hasFilters && <FiltersPanel filter={ownFilter} ar={meeting.arAccess} settings={filterSettings} actions={actions} isCameraOn={media.camOn} anchor={filtersAnchor} onClose={() => setFiltersAnchor(null)} />}
+      {backgroundAnchor && hasBackgrounds && <BackgroundPanel background={chosenBackground} settings={backgroundSettings} isHeld={isBackgroundHeld} actions={actions} isCameraOn={media.camOn} anchor={backgroundAnchor} onClose={() => setBackgroundAnchor(null)} />}
       {isShareOpen && canShare && <PhoneShareDialog screen={screen} onClose={() => setIsShareOpen(false)} />}
       {isPreviewOpen && (
         <PreviewModal layout={layout} studio={studio} placeholders={buildPlaceholders(meeting)} onClose={() => setIsPreviewOpen(false)} />

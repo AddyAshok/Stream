@@ -1,8 +1,8 @@
 import { isPhoneLayout } from "../mobile/useScreen.js";
 import { useEffect, useLayoutEffect, useState } from "react";
 
-/** A small window near a button: stays on screen, closes on Escape or a tap elsewhere, returns the focus. */
-export function usePopup({ ref, anchor, onClose }) {
+/** A small window near a button: stays on screen, closes on Escape or a tap elsewhere, returns the focus. content: changes when the height does. */
+export function usePopup({ ref, anchor, onClose, content }) {
   const [place, setPlace] = useState({ left: 0, top: 0, visibility: "hidden" });
   const focusable = () => [...ref.current.querySelectorAll("button:not(:disabled), input:not(:disabled), select:not(:disabled)")];
 
@@ -13,7 +13,7 @@ export function usePopup({ ref, anchor, onClose }) {
     const below = box.bottom + 6;
     const top = below + height < window.innerHeight - 8 ? below : Math.max(8, Math.min(box.top, window.innerHeight) - height - 6);
     setPlace({ left, top });
-  }, [anchor]);
+  }, [anchor, content]);
 
   useEffect(() => {
     if (place.visibility) return;

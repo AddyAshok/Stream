@@ -2,11 +2,11 @@ import { drawEffect } from "./effect.js";
 import { drawExtra } from "./extras.js";
 import { coversSides, filterOf } from "./list.js";
 
-const WIDTH = 160;
-const HEIGHT = 120;
+export const WIDTH = 160;
+export const HEIGHT = 120;
 
 /** A simple cartoon person, not like anyone real. */
-function drawSample(ctx, part) {
+export function drawSample(ctx, part) {
   if (part !== "person") {
     const wall = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
     wall.addColorStop(0, "#5aa9c9");

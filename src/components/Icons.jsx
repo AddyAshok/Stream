@@ -31,6 +31,7 @@ export const SmileIcon = () => <Icon path="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 
 export const ChatIcon = () => <Icon path="M4 5h16v11H11l-5 4v-4H4Z" />;
 export const AddPersonIcon = () => <Icon path="M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3.5 20a6.5 6.5 0 0 1 13 0M18.5 8v6M15.5 11h6" />;
 export const FlipCameraIcon = () => <Icon path="M4 7h4l1.5-2h5L16 7h4v12H4zM15.5 12a3.7 3.7 0 0 0-6.8-1M8.5 14a3.7 3.7 0 0 0 6.8 1M8.5 9v2.2h2.2M15.5 17v-2.2h-2.2" />;
+export const BackgroundIcon = () => <Icon path="M3 5h18v14H3ZM3 15l4-5 3 3.5M14 13l3-4 4 5M12 12.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 19c0-3 1.5-4.5 4-4.5s4 1.500 4 4.500" />;
 export const FilterIcon = () => <Icon path="M5 19L15.5 8.5M14 4l.8 2.2L17 7l-2.2.8L14 10l-.8-2.2L11 7l2.2-.8ZM19 11l.6 1.4L21 13l-1.4.6L19 15l-.6-1.4L17 13l1.4-.6ZM7 5l.6 1.4L9 7l-1.4.6L7 9l-.6-1.4L5 7l1.4-.6Z" />;
 export const HideIcon = () => <Icon path="M4 5h16v14H4zM4 15h16" />;
 export const PhoneIcon = () => <Icon path="M8 3h8v18H8zM11 18h2" />;

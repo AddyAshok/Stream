@@ -20,6 +20,8 @@ export function buildTiles({ meeting, isHost, name, media, fit, landscape, isMir
     hostMuted: Boolean(member?.hostMuted),
     isSharing: Boolean(member?.screen),
     filter: member?.filter || "", // see features/filters/list.js
+    ar: member?.ar || "", // already in the video; see features/ar
+    background: member?.background || "", // already in the video; see features/backgrounds
     mirrored: isMirrored,
   });
   if (!meeting.members.length) return [localTile()];
@@ -44,6 +46,8 @@ export function buildTiles({ meeting, isHost, name, media, fit, landscape, isMir
       hostMuted: member.hostMuted,
       isSharing: Boolean(member.screen),
       filter: member.filter || "",
+      ar: member.ar || "",
+      background: member.background || "",
       mirrored: false,
     };
   });

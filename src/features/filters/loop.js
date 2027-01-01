@@ -1,4 +1,5 @@
 import { isHandheld } from "../../lib/device.js";
+import { relieve } from "../../lib/relief.js";
 
 /**
  * One loop draws every moving filter on this page, at most 30 times a second, and watches the speed.
@@ -37,6 +38,7 @@ function measure(now) {
   if (size < SIZES.length - 1) size += 1;
   slow = fps < MIN_FPS ? slow + 1 : 0;
   if (slow <= SLOW_SECONDS) return;
+  if (relieve()) return (slow = 0); // the changed background goes first
   isPaused = true;
   tell();
 }

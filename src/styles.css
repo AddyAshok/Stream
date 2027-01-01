@@ -474,6 +474,7 @@ input, textarea {
   .controls .icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 48px; padding-inline: 9px; }
 }
 @media (min-width: 760px) and (max-width: 1365px) { .controls:has(> .filters-button) { gap: 8px 5px; } }
+@media (min-width: 760px) and (max-width: 1439px) { .controls:has(> .background-button) { gap: 8px 3px; padding-inline: 4px; } }
 @media (max-width: 1439px) { .controls .icon-button span { display: none; } }
 .fit-menu { position: relative; }
 .fit-menu select { border: 0; background: none; color: inherit; font: inherit; }

@@ -1,3 +1,4 @@
+import { arFilterOf, cleanLevel } from "../features/ar/list.js";
 import { cleanShared } from "../features/layout/rules.js";
 import { roomLink } from "../features/invites/links.js";
 import { cleanAllowed } from "../features/reactions/rules.js";
@@ -14,6 +15,7 @@ import { closeWhenDead } from "./watchConnection.js";
 
 const GRACE_STEP_MS = 2000;
 const QUICK_REDIAL_MS = 500;
+const cleanChosen = (chosen) => (arFilterOf(chosen?.id) ? { id: chosen.id, level: cleanLevel(chosen.level) } : null);
 
 /**
  * A participant's session. It trusts only what comes over the interviewer's data connection.
@@ -27,6 +29,8 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
   let phase = "connecting";
   let media = { ready: false, mic: false, video: false, screen: "" };
   let hd = isStrongComputer(); // I can show 1080p; see callQuality.js
+  let ar = null; // { id, level }, like filter
+  let background = ""; // like filter
   let filter = ""; // the one I chose; the interviewer's app decides if I get it
   let landscape = false; // my phone is held sideways
   let fit = "blur"; // how my phone video should look to others
@@ -218,6 +222,12 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       const mine = msg.members.find((m) => m.id === selfId);
       if (inside && !canFilter) filter = "";
       else if (inside && filter && phase !== "joined" && !mine.filter) send({ type: "filter", id: filter }); // after a lost connection
+      const arAccess = { isOff: msg.ar?.isOff === true, isHeld: msg.ar?.isHeld === true, max: cleanLevel(msg.ar?.max ?? 100), chosen: cleanChosen(msg.ar?.chosen) };
+      if (inside && (!canFilter || arAccess.isOff)) ar = null;
+      else if (inside && ar && phase !== "joined" && !arAccess.chosen) send({ type: "ar", ...ar });
+      const backgroundAccess = { canUse: inside && msg.background?.canUse === true, isHeld: msg.background?.isHeld === true, chosen: String(msg.background?.chosen || "") };
+      if (inside && !backgroundAccess.canUse) background = "";
+      else if (inside && background && phase !== "joined" && !backgroundAccess.chosen) send({ type: "background", id: background });
       mesh.sync(msg.members, selfId);
       screens.sync(msg.members, selfId);
       relay.sync(msg.members, selfId);
@@ -226,6 +236,8 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       setPhase(inside ? "joined" : "lobby", {
         inviteAccess,
         filterAccess: { canUse: canFilter },
+        arAccess,
+        backgroundAccess,
         status: msg.status,
         startedAt: msg.status === "ongoing" ? Date.now() - msg.elapsed : null,
         selfId,
@@ -295,6 +307,14 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     setFilter(id) {
       filter = id;
       send({ type: "filter", id });
+    },
+    setAr(id, level) {
+      ar = id ? { id, level } : null;
+      send({ type: "ar", id, level });
+    },
+    setBackground(id) {
+      background = id;
+      send({ type: "background", id });
     },
     sendChat: (text) => send({ type: "chat", text }),
     askInviteLink: () => send({ type: "invite", action: "link" }),

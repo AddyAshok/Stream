@@ -4,7 +4,7 @@ import { canShareWholeScreen, deviceType } from "../lib/device.js";
 import { themeStyle } from "../lib/tileThemes.js";
 import ControlButton from "./ControlButton.jsx";
 import {
-  AddPersonIcon, CameraIcon, CameraOffIcon, ChatIcon, ExitFullScreenIcon, FilterIcon, FlipCameraIcon, FullScreenIcon, HideIcon, LayoutIcon, LeaveIcon, MicIcon, MicOffIcon, MoreIcon, PhoneIcon, ShareIcon, SmileIcon, SoundIcon, SoundOffIcon, StartIcon,
+  AddPersonIcon, BackgroundIcon, CameraIcon, CameraOffIcon, ChatIcon, ExitFullScreenIcon, FilterIcon, FlipCameraIcon, FullScreenIcon, HideIcon, LayoutIcon, LeaveIcon, MicIcon, MicOffIcon, MoreIcon, PhoneIcon, ShareIcon, SmileIcon, SoundIcon, SoundOffIcon, StartIcon,
 } from "./Icons.jsx";
 import RecordButtons from "./RecordButtons.jsx";
 import { STR } from "../strings.js";
@@ -62,7 +62,7 @@ function MeetingButton({ status, ready, actions }) {
 }
 
 /** Control bar. With Hide UI it becomes the floating toolbar. */
-export default function Controls({ isFiltersOpen, onFilters, isLayoutOpen, onLayout, audio, audioButtonRef, isAudioOpen, onAudio, isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave, color, landscape, fit, onFit, onPreview, onPhoneShare, onReact, onChat, unread, onInvite }) {
+export default function Controls({ isBackgroundOpen, onBackground, isFiltersOpen, onFilters, isLayoutOpen, onLayout, audio, audioButtonRef, isAudioOpen, onAudio, isHost, meeting, media, screen, recorder, view, isLive, canShare, canLeave, color, landscape, fit, onFit, onPreview, onPhoneShare, onReact, onChat, unread, onInvite }) {
   const isPhoneBar = usePhoneLayout();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const sharing = Boolean(screen.screenStream);
@@ -94,6 +94,10 @@ export default function Controls({ isFiltersOpen, onFilters, isLayoutOpen, onLay
   // onFilters is missing for participants who may not use filters.
   const filters = onFilters && (
     <ControlButton icon={FilterIcon} short="Filters" className="filters-button icon-button" aria-label="Filters" title="Filters" aria-haspopup="dialog" aria-expanded={isFiltersOpen} disabled={!isLive} onClick={(e) => onFilters(e.currentTarget)}><span>Filters</span></ControlButton>
+  );
+  // The same for onBackground.
+  const background = onBackground && (
+    <ControlButton icon={BackgroundIcon} short="Background" className="background-button icon-button" aria-label="Background" title="Background" aria-haspopup="dialog" aria-expanded={isBackgroundOpen} disabled={!isLive} onClick={(e) => onBackground(e.currentTarget)}><span>Background</span></ControlButton>
   );
   const share = (
     <Toggle
@@ -150,6 +154,7 @@ export default function Controls({ isFiltersOpen, onFilters, isLayoutOpen, onLay
           {onInvite && <ControlButton icon={AddPersonIcon} short="Add person" onClick={onInvite}>Add person</ControlButton>}
           {flip}
           {filters}
+          {background}
           {audioButton}
           {others}
         </MoreSheet>
@@ -164,6 +169,7 @@ export default function Controls({ isFiltersOpen, onFilters, isLayoutOpen, onLay
       {share}
       {others}
       {filters}
+      {background}
       {exit}
     </nav>
   );

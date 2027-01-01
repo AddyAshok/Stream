@@ -22,3 +22,21 @@
 @media (max-width: 400px) {
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Backgrounds: the same panel, with more to choose from. */
+.wide { width: min(500px, calc(100vw - 16px)); }
+.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.choice img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 6px; object-fit: cover; }
+@media (max-width: 759px), (max-height: 480px) {
+  .five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* AR filters: the second tab. */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.section h4 { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.intensity { display: grid; grid-template-columns: auto 1fr 3ch; align-items: center; gap: 10px; min-height: 44px; }
+.intensity input { width: 100%; min-width: 0; height: 44px; accent-color: var(--accent); }
+.intensity output { text-align: right; font-variant-numeric: tabular-nums; }
+.limit { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; overflow-wrap: anywhere; }
+.explain { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.6); }
+.explain > div { display: grid; gap: 12px; justify-items: start; max-width: 360px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }

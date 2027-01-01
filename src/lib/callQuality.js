@@ -1,6 +1,7 @@
 import { CALL_QUALITY } from "../config.js";
 import { isHandheld } from "./device.js";
 import { logJoin } from "./joinLog.js";
+import { relieve } from "./relief.js";
 import { cameraOf } from "./trackSource.js";
 
 const { levels, hdOthers, halfFrom } = CALL_QUALITY;
@@ -22,7 +23,7 @@ export const bestLevel = (others, canHd) => (others >= halfFrom ? levels.length 
  * Decides the level from one check after another. Down quickly, up slowly, and slower after each
  * time that going up did not work. A weak connection is left to the browser, which already sends less then.
  */
-export function createLevelRules() {
+export function createLevelRules(makeRoom = () => false) {
   let level = null;
   let lastBest = null;
   let settle = 0;
@@ -38,7 +39,7 @@ export function createLevelRules() {
   }
   return {
     settle: () => (settle = SETTLE_CHECKS),
-    /** best: see bestLevel. check: { isBusy } or null when nothing is being sent. Returns the level to use. */
+    /** best: see bestLevel. check: { isBusy, isWeak: only the connection } or null when nothing is being sent. Returns the level to use. */
     next(best, check) {
       // People left: back to the best at once, unless this computer was too busy for the old one.
       const isFree = lastBest !== null && best < lastBest && level === lastBest;
@@ -48,7 +49,9 @@ export function createLevelRules() {
       if (settle > 0) return settle--, level;
       if (check.isBusy) {
         good = 0;
-        if (++bad < BAD_CHECKS || level === levels.length - 1) return level;
+        if (++bad < BAD_CHECKS) return level;
+        if (!check.isWeak && makeRoom()) return change(level); // something less important was turned off
+        if (level === levels.length - 1) return level;
         if (wentUp) wanted = Math.min(wanted * 2, MAX_GOOD_CHECKS);
         wentUp = false;
         return change(level + 1);
@@ -110,12 +113,13 @@ function readSending(stats, old) {
  * getLinks: connected peer connections. onTooMuch: this computer cannot show 1080p; the others should send less.
  */
 export function createCallQuality({ getLinks, onTooMuch }) {
-  const rules = createLevelRules();
+  const rules = createLevelRules(relieve);
   const seen = new WeakMap(); // peer connection -> numbers of the last check
   let camera = null;
   let others = 0;
   let canHd = false;
   let isHdOff = false; // this camera is too slow in 1080p
+  let slowCamera = 0;
   let late = 0;
   let level = null;
   let run = 0; // only the newest change counts
@@ -173,13 +177,16 @@ export function createCallQuality({ getLinks, onTooMuch }) {
       const sending = isOn ? results.filter((r) => r.isSending) : [];
       late = !document.hidden && results.some((r) => r.isLate) ? late + 1 : 0;
       if (late === BAD_CHECKS) onTooMuch();
-      if (level === 0 && sending.length && sending.every((r) => r.isCameraSlow)) isHdOff = true;
+      // Twice in a row: one check may include seconds in which the camera was off.
+      slowCamera = level === 0 && sending.length && sending.every((r) => r.isCameraSlow) ? slowCamera + 1 : 0;
+      if (slowCamera >= BAD_CHECKS && !relieve()) isHdOff = true;
       if (level === 0 && isOn && cameraTries < MAX_CAMERA_TRIES && isBelowHd(camera)) {
         cameraTries += 1;
         apply();
       }
       wasted = level === 0 && sending.length && sending.every((r) => r.isSmall) ? wasted + 1 : 0;
-      use(rules.next(best(), sending.length ? { isBusy: sending.some((r) => r.isBusy) || wasted >= MAX_WASTED } : null));
+      const isBusy = sending.some((r) => r.isBusy);
+      use(rules.next(best(), sending.length ? { isBusy: isBusy || wasted >= MAX_WASTED, isWeak: !isBusy } : null));
     } catch {
       // A connection closed meanwhile; the next check has the right ones.
     } finally {

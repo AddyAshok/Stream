@@ -125,6 +125,8 @@ export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSp
       <div className="tile-labels">
         {tile.isSharing && <p className="tile-sharing"><ShareIcon />{STR.videoTile.screenSharing}</p>}
         {hasFilter && !isCaptured && <p className="tile-badge">Filter on</p>}
+        {tile.ar && videoOn && !isCaptured && <p className="tile-badge">AR on</p>}
+        {tile.background && videoOn && !isCaptured && <p className="tile-badge">BG on</p>}
         {isOutOfRecording && !isCaptured && <p className="tile-badge">Hidden from recording</p>}
         <p className="tile-badge">
           <DeviceState name={STR.common.mic} on={micOn} onIcon={MicIcon} offIcon={MicOffIcon} />

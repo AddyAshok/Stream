@@ -348,6 +348,28 @@ The code is in `src/features/specials/`: `specials.js` has the list, `Character.
 - **Slow devices:** filters first work at a smaller size. Below 20 pictures per second for more than 3 seconds they pause on that device, with a message. Choosing a filter tries again. Blur background is then no longer offered in that tab.
 - Sunglasses and the party hat have a fixed place; they do not follow the face.
 
+## AR filters
+
+- In the **Filters** window, tab **AR filters**: 26 filters in 7 groups that follow the face. One at a time per person, with an **Intensity** from 0 (nothing) to 100. Face shape changes are at most 20 percent, also at 100. All drawings are our own code (`src/features/ar/art.js`, `painter.js`).
+- **Host control:** the same list **Who can use filters** as for the other filters. In the tab also **Turn off AR for everyone** (the host too; filters do not come back by themselves) and **Highest intensity** for each allowed person. The rules run in the host's app (`src/features/ar/rules.js`), so the app of a blocked person cannot turn one on. Like any video app, this cannot stop someone from changing their own camera picture with another program.
+- **Where it is made:** once, on the person's own device, in a worker, before the video is sent. Nobody else's device has extra work, and no picture goes to a server. It can be used together with a background and a Fun filter.
+- **Recordings:** AR filters are in them. With **Show filters in recordings** off, AR filters are off for everyone **while recording, in the call too**, and come back afterwards.
+- **Devices:** Chrome and Edge. Computers need 4 processor threads, phones and tablets 8, and 4 GB of memory for all 26. Weaker devices get the 13 that only need a few points of the face; a button explains why the others are missing.
+- **Too slow:** below 15 pictures per second for 3 seconds the filter stops with a message. When the call needs the power, the background stops first, then the AR filter, with a pause between them.
+- **Reactions** (smile, wide eyes, raised eyebrows) start when the expression begins, then wait at least 1.6 seconds. Wide eyes are compared with the person's normal eyes, so it needs a few seconds first.
+- To add a filter: a line in `src/features/ar/list.js` and a drawing in `art.js`. The face is found with Google's MediaPipe models in `public/vision` (Apache 2.0).
+
+## Backgrounds
+
+- **Background** in the bar (phones: in **More**) puts a scene or **Blur** behind the person. The host sees **Who can change background** (Allowed or Blocked for each person, **Allow all**, **Block all**); at first nobody is allowed, and others do not see the button.
+- **How the permission is enforced:** as with filters, in the host's app (`src/features/backgrounds/rules.js`). The app of a blocked person cannot turn one on, and blocking brings the normal camera back at once. Like any video app, this cannot stop someone from changing their own camera picture with another program.
+- **Where it is made:** on the person's own device, in a worker (`background.worker.js`), before the video is sent. No picture goes to a server and nobody receives the real room. Size, quality and data use of the call stay the same. Filters are drawn on top as before. While a background is on, the filter "Blur background" waits.
+- **Devices:** Chrome and Edge. Computers with at least 4 processor threads and 4 GB of memory get the scenes; phones and weaker computers get Blur. Firefox, Safari and iPhones cannot do it; there the panel says so.
+- **Too slow:** below 15 pictures per second for 3 seconds, or when the call or the filters need the power, the background is the first thing to stop, with the message "Background paused to keep the video smooth."
+- **Recordings:** backgrounds are in the recordings. If the host turns **Show backgrounds in recordings** off, everyone sends the normal camera **while recording, so the real room is visible in the call too**; the people concerned get a message. The background comes back afterwards.
+- **Scenes:** our own drawings in `public/backgrounds` (5 to 43 KB each; only the chosen one is loaded), small ones in `public/backgrounds/small`. To add one, add both files and a line in `src/features/backgrounds/list.js`.
+- The person is found with Google's MediaPipe models in `public/vision` (Apache 2.0): the wide one on computers, the square one on phones. It runs on the processor, because preparing the graphics chip stopped all videos for about 5 seconds.
+
 ## Channel badge
 
 The host can put a YouTube channel name and logo on every tile: side panel > People > **Channel badge**.
