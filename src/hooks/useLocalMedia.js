@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MEDIA_CONSTRAINTS } from "../config.js";
+import { facingOf, openOtherCamera, useHasCameras } from "../features/camera/flip.js";
 import { createBlankTracks } from "../lib/blankTracks.js";
 import { isHandheld } from "../lib/device.js";
 import { logJoin } from "../lib/joinLog.js";
@@ -67,14 +68,49 @@ export function useLocalMedia() {
   const [hostMuted, setHostMuted] = useState(false);
   const [isMicPaused, setIsMicPaused] = useState(false); // by the phone, for example during a phone call
   const [isAskingMic, setIsAskingMic] = useState(false);
+  const [isFlipping, setIsFlipping] = useState(false); // changing to the other camera
+  const [flipProblem, setFlipProblem] = useState("");
   const session = useRef({ run: 0, pending: {}, tracks: [], blank: null });
 
   const { mic, cam } = tracks;
+  const hasCameras = useHasCameras(cam);
   const micOn = Boolean(mic) && micWanted && !hostMuted;
   const camOn = Boolean(cam) && camWanted;
   const stream = useMemo(() => (blank ? new MediaStream([mic, cam].filter(Boolean)) : null), [blank, mic, cam]);
   const audioTrack = blank && (cleanMic || mic || blank.audio);
   const videoTrack = blank && (cam || blank.video);
+
+  function watchEnd(kind, track) {
+    track.addEventListener("ended", () => {
+      logJoin("permission", `${kind} stopped by the device or browser`);
+      setTracks((old) => (old[kind] === track ? { ...old, [kind]: null } : old));
+      if (kind === "mic" && isHandheld() && session.current.micWanted) setProblems((old) => ({ ...old, mic: "stopped" }));
+    });
+  }
+
+  /** The other camera. Only the video track changes; the mic and the connections stay as they are. */
+  async function flipCam() {
+    const { current } = session;
+    if (!cam || current.isFlipping) return;
+    current.isFlipping = true;
+    setIsFlipping(true);
+    setFlipProblem("");
+    const { track, err } = await openOtherCamera(cam);
+    current.isFlipping = false;
+    if (current.run !== session.current.run) return track?.stop(); // left meanwhile
+    setIsFlipping(false);
+    if (track !== cam) {
+      current.tracks = [...current.tracks.filter((t) => t !== cam), track].filter(Boolean);
+      if (track) {
+        track.enabled = cam.enabled;
+        watchEnd("cam", track);
+      }
+      setTracks((old) => ({ ...old, cam: track }));
+    }
+    if (!err) return;
+    logJoin("permission", `flip camera: ${err.name}: ${err.message}`);
+    setFlipProblem(track ? "Could not switch the camera. Your previous camera is still on." : "Could not switch the camera. Turn your camera on again.");
+  }
 
   /** kind: "mic" or "cam". Resolves to true when allowed. */
   async function ask(kind) {
@@ -96,11 +132,7 @@ export function useLocalMedia() {
       track.enabled = false; // switched on below, only if wanted
       session.current.tracks.push(track);
       // Unplugged, or permission taken back in the browser.
-      track.addEventListener("ended", () => {
-        logJoin("permission", `${kind} stopped by the device or browser`);
-        setTracks((old) => (old[kind] === track ? { ...old, [kind]: null } : old));
-        if (isMic && isHandheld() && session.current.micWanted) setProblems((old) => ({ ...old, mic: "stopped" }));
-      });
+      watchEnd(kind, track);
       if (isMic) {
         setIsMicPaused(track.muted);
         ["mute", "unmute"].forEach((name) => track.addEventListener(name, () => session.current.mic === track && setIsMicPaused(track.muted)));
@@ -162,6 +194,8 @@ export function useLocalMedia() {
     setCamWanted(false);
     setIsMicPaused(false);
     setIsAskingMic(false);
+    setIsFlipping(false);
+    setFlipProblem("");
   }
 
   // Phones send the mic directly: they clean the voice themselves, and pause Web Audio, which would be silence.
@@ -204,6 +238,12 @@ export function useLocalMedia() {
     camOn,
     /** For the phone's mic button: "on", "off", "asking", "paused", "muted" by the interviewer, or the problem. */
     micStatus: hostMuted ? "muted" : micOn ? (isMicPaused ? "paused" : "on") : isAskingMic ? "asking" : (!mic && problems.mic) || "off",
+    canFlip: hasCameras && Boolean(cam),
+    flipCam,
+    isFlipping,
+    flipProblem,
+    closeFlipProblem: () => setFlipProblem(""),
+    isMirrored: facingOf(cam) === "user", // I see a front camera like a mirror, but not a back camera
     hostMuted,
     setHostMuted,
     /** A participant pressed Join: asks for the mic, which stays off. Ends after the answer, whatever it is. */

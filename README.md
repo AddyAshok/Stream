@@ -332,6 +332,22 @@ sparks and less rain. Only the host's app can send them; the same message from a
 The code is in `src/features/specials/`: `specials.js` has the list, `Character.jsx` the drawings (one line per emotion), and
 `sounds.js` every sound in one table. All sounds are made in the browser; to use a recording, put its address into that table.
 
+## Flip camera
+- **Flip camera** is next to the camera button (phones: in **More**). It appears once the camera was on and the device has more than one camera. Everyone may use it.
+- Phones and tablets change between front and back, laptops go through their cameras. Only the video track changes; the connection, mic, chat and layout stay.
+- You see your front camera like a mirror, but not your back camera. Others never see a mirrored picture.
+- If the other camera does not work, the old one goes on and a message offers **Try again**. Most phones can open only one camera at a time, so there the old one is stopped first and opened again if needed.
+
+## Filters
+- The host has a **Filters** button (phones: in **More**) with two parts: **Who can use filters** (Allowed or Blocked for each person, **Allow all**, **Block all**) and the host's own filters. At first nobody is allowed. Allow all is for everyone who is in the call now.
+- A participant sees the button only while allowed. Blocking someone hides the button and removes their filter at once.
+- **How the permission is enforced:** the host's app keeps everyone's filter and sends it with the member list, and each app draws only what is in that list (`src/features/filters/rules.js`). So an edited app cannot put a filter on anyone. Like any video app, this cannot stop someone from changing their own camera picture with another program.
+- Filters are drawn by the device that **shows** the video. The video that is sent, its quality and its data use do not change.
+- **Recordings:** filters are in the 16:9 and 9:16 recordings. **Show filters in recordings** in the host's panel turns that off, also during a recording.
+- **Blur background** is different: it is made on the person's own computer before sending, so nobody gets the clear background, and it is always in the recording. It is offered only on strong computers with Chrome or Edge. When it pauses, the clear background can be seen again.
+- **Slow devices:** filters first work at a smaller size. Below 20 pictures per second for more than 3 seconds they pause on that device, with a message. Choosing a filter tries again. Blur background is then no longer offered in that tab.
+- Sunglasses and the party hat have a fixed place; they do not follow the face.
+
 ## Channel badge
 
 The host can put a YouTube channel name and logo on every tile: side panel > People > **Channel badge**.

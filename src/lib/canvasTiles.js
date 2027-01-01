@@ -1,3 +1,6 @@
+import { drawEffect } from "../features/filters/effect.js";
+import { drawExtra } from "../features/filters/extras.js";
+import { coversSides, filterOf } from "../features/filters/list.js";
 import { drawFrame } from "./canvasFrame.js";
 import { tileLook } from "./tileLook.js";
 import { STR } from "../strings.js";
@@ -79,20 +82,34 @@ function lookFor(tile, video, { format, phoneFit }) {
   return phoneFit === "crop" ? "cover" : phoneFit;
 }
 
+const EFFECT_SIZE = 960; // longest side while a filter works on the picture
+
+/** The person's filter over their video, as on the page. from, to: the visible part and its place. */
+function drawFilter(ctx, id, video, from, to, sides, box) {
+  const { effect, extra } = filterOf(id) || {};
+  if (effect && sides && coversSides(id)) drawEffect(ctx, sides, effect, { x: 0, y: 0, width: sides.width, height: sides.height }, box, EFFECT_SIZE / 2);
+  if (effect) drawEffect(ctx, video, effect, from, to, EFFECT_SIZE);
+  if (extra) drawExtra(ctx, id, to);
+}
+
 function drawPersonVideo(ctx, tile, video, box, options) {
   const look = lookFor(tile, video, options);
   const { onVideo } = options;
+  const filter = options.filters ? tile.filter : "";
   if (onVideo) {
     const { id } = tile;
-    if (look === "cover") return leaveHole(ctx, onVideo, { id, from: coverPart(video, box), to: box }, box);
+    if (look === "cover") return leaveHole(ctx, onVideo, { id, filter, from: coverPart(video, box), to: box }, box);
     const to = containBox(video, box);
     const from = wholePart(video);
-    if (look === "blur") return leaveHole(ctx, onVideo, { id, from, to, blur: { box, paint: (scratch, frame) => paintBlurred(frame, box, scratch) } }, box);
+    if (look === "blur") return leaveHole(ctx, onVideo, { id, filter, from, to, blur: { box, paint: (scratch, frame) => paintBlurred(frame, box, scratch) } }, box);
     ctx.fillStyle = "#000";
     ctx.fillRect(box.x, box.y, box.width, box.height);
-    return leaveHole(ctx, onVideo, { id, from, to }, to);
+    return leaveHole(ctx, onVideo, { id, filter, from, to }, to);
   }
-  if (look === "cover") return drawCover(ctx, video, box);
+  if (look === "cover") {
+    drawCover(ctx, video, box);
+    return drawFilter(ctx, filter, video, coverPart(video, box), box);
+  }
   if (look === "blur") {
     drawBlurred(ctx, video, box, options.scratch);
   } else {
@@ -100,6 +117,7 @@ function drawPersonVideo(ctx, tile, video, box, options) {
     ctx.fillRect(box.x, box.y, box.width, box.height);
   }
   drawContain(ctx, video, box);
+  drawFilter(ctx, filter, video, wholePart(video), containBox(video, box), look === "blur" && options.scratch, box);
 }
 
 function drawBadge(ctx, tile, box, size) {

@@ -37,7 +37,7 @@ function resize({ x, y, width, height }, percent) {
  * onVideo, onRing: called instead of drawing the videos and turning lines; see wideStageGl.js.
  */
 export function drawLayout(ctx, format, everyone, options) {
-  const { screens, largeId, background, transparency, phoneFit, badges, badge, frameSize, videoFor, sharesById, isFull, frame: ownFrame, onVideo, onRing } = options;
+  const { screens, largeId, background, transparency, phoneFit, badges, badge, frameSize, videoFor, sharesById, isFull, frame: ownFrame, filters, onVideo, onRing } = options;
   const participants = screens.length ? sharersFirst(everyone) : everyone; // as in the room
   const [width, height] = FORMATS[format];
   const scale = ctx.canvas.width / width;
@@ -52,7 +52,7 @@ export function drawLayout(ctx, format, everyone, options) {
 
   const drawPeople = (target) =>
     participants.forEach((person, i) => {
-      drawPersonTile(target, person, videoFor(person), resize(boxes.tiles[i], frameSize), { format, phoneFit, badges, scratch: blur, onVideo, onRing });
+      drawPersonTile(target, person, videoFor(person), resize(boxes.tiles[i], frameSize), { format, phoneFit, badges, filters, scratch: blur, onVideo, onRing });
     });
   // On top of everything, so see-through tiles keep a clear badge.
   const drawBadges = () => {

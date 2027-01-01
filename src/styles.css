@@ -468,6 +468,13 @@ input, textarea {
 .controls .device { display: grid; place-items: center; min-width: 48px; }
 .controls .device.on { border-color: var(--solid); color: var(--solid); box-shadow: 0 0 0 2px var(--solid), 0 0 10px var(--solid); }
 .controls .btn:not(.audio-button.off, .device) .icon { display: none; } /* phones only, see below */
+/* Two small ones, so the bar stays in one row; "Filters" has its name where there is room. */
+@media (min-width: 760px) and (min-height: 481px) {
+  .controls .icon-button.icon-button.icon-button .icon { display: block; width: 20px; height: 20px; }
+  .controls .icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 48px; padding-inline: 9px; }
+}
+@media (min-width: 760px) and (max-width: 1365px) { .controls:has(> .filters-button) { gap: 8px 5px; } }
+@media (max-width: 1439px) { .controls .icon-button span { display: none; } }
 .fit-menu { position: relative; }
 .fit-menu select { border: 0; background: none; color: inherit; font: inherit; }
 .fit-menu option { background: var(--raised); }

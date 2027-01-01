@@ -17,6 +17,7 @@ const INITIAL = {
   recording: "", // "16:9", "9:16", "both" or nothing
   reactions: { floating: true, chat: true }, // what I may send; see features/reactions/rules.js
   inviteAccess: { canInvite: false, link: "" }, // see features/invites/rules.js
+  filterAccess: { canUse: false }, // for the host also settings; see features/filters/rules.js
   layout: NO_LAYOUT, // the host's layout; see features/layout/rules.js
   invites: [], // interviewer only
   requests: [], // interviewer only
@@ -24,7 +25,7 @@ const INITIAL = {
 
 const ACTIONS = [
   "start", "end", "invite", "revoke", "approve", "reject", "setHostMuted", "setRecording",
-  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "sendReaction", "sendSpecial", "askInviteLink", "recordInvite", "setInviteMode", "setMayInvite", "setLayoutSizes", "setVideoFrame", "setTileHidden", "setLayoutOption", "setReactionSettings", "setReactionsBlocked", "setScreen", "replaceTrack", "getDecodedFrames", "getLinks",
+  "requestAccess", "retry", "leave", "setMedia", "setFit", "setLandscape", "sendChat", "sendReaction", "sendSpecial", "askInviteLink", "recordInvite", "setInviteMode", "setMayInvite", "setFilter", "setMayFilter", "setAllMayFilter", "setFiltersInRecording", "setLayoutSizes", "setVideoFrame", "setTileHidden", "setLayoutOption", "setReactionSettings", "setReactionsBlocked", "setScreen", "replaceTrack", "getDecodedFrames", "getLinks",
 ];
 
 /** Creates the session for the role and gives its state to React. */

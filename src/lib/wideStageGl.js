@@ -1,3 +1,6 @@
+import { EFFECT_GLSL, stepOf } from "../features/filters/effect.js";
+import { drawExtra } from "../features/filters/extras.js";
+import { coversSides, filterOf } from "../features/filters/list.js";
 import { drawLayout } from "./drawLayout.js";
 import { RING, turnOf } from "./canvasFrame.js";
 import { FORMATS } from "./recordLayout.js";
@@ -5,6 +8,7 @@ import { tileTheme } from "./tileThemes.js";
 
 const [WIDTH, HEIGHT] = FORMATS["16:9"];
 const MAX_COLORS = 16;
+const EXTRA_SIZE = 640; // longest side of moving shapes; enlarged by the graphics chip
 
 const VERTEX = `#version 300 es
 uniform vec4 rect; // x, y, w, h in 1920x1080
@@ -30,8 +34,16 @@ uniform float corner;
 uniform float angle;
 uniform int count;
 uniform vec3 colors[${MAX_COLORS}];
+uniform int effect;   // 0: none; see features/filters
+uniform vec2 texel;
+uniform float time;
 out vec4 color;
+${EFFECT_GLSL}
 void main() {
+  if (ring == 0.0 && effect > 0) {
+    color = vec4(applyEffect(image, at, texel, effect, time), 1.0);
+    return;
+  }
   if (ring == 0.0) {
     color = texture(image, at, -0.5);
     return;
@@ -69,7 +81,7 @@ export function createWideGlPainter() {
     return null;
   }
   gl.useProgram(program);
-  const u = Object.fromEntries(["rect", "crop", "ring", "corner", "angle", "count", "colors"].map((name) => [name, gl.getUniformLocation(program, name)]));
+  const u = Object.fromEntries(["rect", "crop", "ring", "corner", "angle", "count", "colors", "effect", "texel", "time"].map((name) => [name, gl.getUniformLocation(program, name)]));
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // colors come multiplied by their alpha
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -79,6 +91,7 @@ export function createWideGlPainter() {
   const cover = new OffscreenCanvas(WIDTH, HEIGHT);
   const ctx = cover.getContext("2d");
   const small = new OffscreenCanvas(1, 1); // blurred copies
+  const extras = new Map(); // tile id -> canvas with the shapes of a filter
   const textures = new Map(); // name -> { texture, current }
   let coverKey = "";
   let holes = []; // where the videos go: { id, from, to, blur }
@@ -104,6 +117,27 @@ export function createWideGlPainter() {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
+  function setEffect(effect, width, height) {
+    gl.uniform1i(u.effect, effect || 0);
+    if (effect) gl.uniform2f(u.texel, ...stepOf(width, height));
+  }
+  /** Sunglasses, snow and so on, over a video. Shapes that stand still are drawn once. */
+  function addExtra(id, filter, to) {
+    const isStill = filter.extra === "still";
+    const scale = isStill ? 1 : Math.min(1, EXTRA_SIZE / Math.max(to.width, to.height));
+    const [width, height] = [Math.round(to.width * scale), Math.round(to.height * scale)];
+    if (!extras.has(id)) extras.set(id, new OffscreenCanvas(width, height));
+    const shapes = extras.get(id);
+    use(`extra ${id}`, isStill ? `${filter.id} ${width}x${height}` : performance.now(), () => {
+      Object.assign(shapes, { width, height }); // also clears it
+      const ctx2d = shapes.getContext("2d");
+      ctx2d.scale(scale, scale);
+      drawExtra(ctx2d, filter.id, { x: 0, y: 0, width: to.width, height: to.height });
+      return shapes;
+    });
+    quad(to);
+  }
+
   return {
     canvas,
     isLost: () => gl.isContextLost(),
@@ -118,25 +152,32 @@ export function createWideGlPainter() {
         drawLayout(ctx, "16:9", people, { ...options, onVideo: (hole) => holes.push(hole), onRing: (box, color) => rings.push({ box, colors: tileTheme(color).ringColors.slice(0, MAX_COLORS) }) });
         finish(ctx);
         for (const [name, { texture }] of textures) {
-          if (name === "cover" || holes.some((h) => name === h.id || name === `blur ${h.id}`)) continue;
+          if (name === "cover" || holes.some((h) => name === h.id || name === `blur ${h.id}` || (h.filter && name === `extra ${h.id}`))) continue;
           gl.deleteTexture(texture);
           textures.delete(name);
         }
+        for (const id of extras.keys()) if (!holes.some((h) => h.id === id && h.filter)) extras.delete(id);
       }
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(u.ring, 0);
-      for (const { id, blur, from, to } of holes) {
+      gl.uniform1f(u.time, (performance.now() / 1000) % 1000);
+      for (const { id, blur, from, to, filter: filterId } of holes) {
         const frame = frames.get(id);
+        const filter = filterOf(filterId);
         if (blur) {
           use(`blur ${id}`, frame, () => {
             blur.paint(small, frame);
             return small;
           });
+          setEffect(coversSides(filterId) && filter.effect, small.width, small.height);
           quad(blur.box);
         }
         const [w, h] = [frame.videoWidth, frame.videoHeight];
         use(id, frame, () => frame, to.width / from.width < 0.7);
+        setEffect(filter?.effect, w, h);
         quad(to, { x: from.x / w, y: from.y / h, width: from.width / w, height: from.height / h });
+        setEffect(0);
+        if (filter?.extra) addExtra(id, filter, to);
       }
       use("cover", coverKey, () => cover);
       quad({ x: 0, y: 0, width: WIDTH, height: HEIGHT });

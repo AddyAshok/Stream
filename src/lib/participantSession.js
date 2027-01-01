@@ -27,6 +27,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
   let phase = "connecting";
   let media = { ready: false, mic: false, video: false, screen: "" };
   let hd = isStrongComputer(); // I can show 1080p; see callQuality.js
+  let filter = ""; // the one I chose; the interviewer's app decides if I get it
   let landscape = false; // my phone is held sideways
   let fit = "blur"; // how my phone video should look to others
   let closed = false;
@@ -213,6 +214,10 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     } else if (msg.type === "meeting" && Array.isArray(msg.members)) {
       const selfId = signaling.peer.id;
       const inside = msg.members.some((m) => m.id === selfId);
+      const canFilter = inside && msg.canFilter === true;
+      const mine = msg.members.find((m) => m.id === selfId);
+      if (inside && !canFilter) filter = "";
+      else if (inside && filter && phase !== "joined" && !mine.filter) send({ type: "filter", id: filter }); // after a lost connection
       mesh.sync(msg.members, selfId);
       screens.sync(msg.members, selfId);
       relay.sync(msg.members, selfId);
@@ -220,6 +225,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       if (canInvite !== inviteAccess.canInvite) inviteAccess = { canInvite, link: "" };
       setPhase(inside ? "joined" : "lobby", {
         inviteAccess,
+        filterAccess: { canUse: canFilter },
         status: msg.status,
         startedAt: msg.status === "ongoing" ? Date.now() - msg.elapsed : null,
         selfId,
@@ -285,6 +291,10 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     setFit(mode) {
       fit = mode;
       if (isInside()) send({ type: "fit", mode });
+    },
+    setFilter(id) {
+      filter = id;
+      send({ type: "filter", id });
     },
     sendChat: (text) => send({ type: "chat", text }),
     askInviteLink: () => send({ type: "invite", action: "link" }),

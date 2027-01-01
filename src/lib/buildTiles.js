@@ -2,7 +2,7 @@ import { deviceType } from "./device.js";
 import { STR } from "../strings.js";
 
 /** Member list + streams -> one tile per person, interviewer first. Before joining: only my preview. */
-export function buildTiles({ meeting, isHost, name, media, fit, landscape }) {
+export function buildTiles({ meeting, isHost, name, media, fit, landscape, isMirrored = true }) {
   const localTile = (member, color = 0) => ({
     id: "local",
     key: member?.key || "", // stays the same when someone reconnects
@@ -19,7 +19,8 @@ export function buildTiles({ meeting, isHost, name, media, fit, landscape }) {
     videoOn: media.camOn,
     hostMuted: Boolean(member?.hostMuted),
     isSharing: Boolean(member?.screen),
-    mirrored: true,
+    filter: member?.filter || "", // see features/filters/list.js
+    mirrored: isMirrored,
   });
   if (!meeting.members.length) return [localTile()];
 
@@ -42,6 +43,7 @@ export function buildTiles({ meeting, isHost, name, media, fit, landscape }) {
       videoOn: member.video,
       hostMuted: member.hostMuted,
       isSharing: Boolean(member.screen),
+      filter: member.filter || "",
       mirrored: false,
     };
   });

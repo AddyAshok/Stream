@@ -50,7 +50,7 @@ function focusStyles(tiles, mainIds, { width, height }) {
 }
 
 /** All tiles stay in one container in the same order, so changing layout never restarts a video. */
-export default function Stage({ stageRef, captureBox, layout, canResize, onMenu, tiles, mainIds, note, isSharing, onStopSharing, overlay, audio, onSpotlight, onHostMute, badge }) {
+export default function Stage({ isSwitchingCamera, stageRef, captureBox, layout, canResize, onMenu, tiles, mainIds, note, isSharing, onStopSharing, overlay, audio, onSpotlight, onHostMute, badge }) {
   const areaRef = useRef(null);
   const size = useElementSize(areaRef);
   const isPhone = usePhoneLayout();
@@ -76,6 +76,7 @@ export default function Stage({ stageRef, captureBox, layout, canResize, onMenu,
             <VideoTile
               key={tile.id}
               {...shared}
+              isSwitching={tile.isLocal && isSwitchingCamera}
               isSpeaking={speaking.includes(tile.id)}
               onSpotlight={tiles.length > 1 ? onSpotlight : null}
               onHostMute={tile.isLocal ? null : onHostMute}

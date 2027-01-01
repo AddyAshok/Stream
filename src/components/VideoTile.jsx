@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import ChannelBadge from "./ChannelBadge.jsx";
 import PersonCard from "./PersonCard.jsx";
 import { CameraIcon, CameraOffIcon, ExitFullScreenIcon, FullScreenIcon, MicIcon, MicOffIcon, MoreIcon, ShareIcon, SoundIcon, SoundOffIcon, SpotlightIcon, UnspotlightIcon } from "./Icons.jsx";
+import FilterView, { isDrawn, useFilterPaused } from "../features/filters/FilterView.jsx";
+import filterCss from "../features/filters/filters.module.css";
 import { usePlaying } from "../hooks/usePlaying.js";
 import { useFullView } from "../hooks/useFullView.js";
 import { tileLook } from "../lib/tileLook.js";
@@ -67,7 +69,7 @@ function DeviceState({ on, name, onIcon: OnIcon, offIcon: OffIcon }) {
 }
 
 /** One person: 16:9 tile with name badge, mic state and actions. */
-export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSpotlight, onHostMute, badge, isCaptured, onMenu, isOutOfRecording }) {
+export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSpotlight, onHostMute, badge, isCaptured, onMenu, isOutOfRecording, isSwitching }) {
   const { stream, name, micOn, videoOn, hostMuted, isLocal, mirrored } = tile;
   const tileRef = useRef(null);
   const { isFull, isCovering, toggle } = useFullView(tileRef);
@@ -86,6 +88,8 @@ export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSp
     videoRef.current.volume = volume;
   }, [volume]);
   const mirror = mirrored ? "mirrored" : "";
+  const isFilterPaused = useFilterPaused() && isDrawn(tile.filter);
+  const hasFilter = Boolean(tile.filter) && videoOn && !isFilterPaused;
 
   return (
     <section
@@ -109,6 +113,8 @@ export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSp
           onLoadedMetadata={readSize}
           onResize={readSize}
         />
+        {hasFilter && stream && size && isDrawn(tile.filter) && <FilterView key={tile.filter} id={tile.filter} videoRef={videoRef} isWhole={look !== "cover"} isMirrored={mirrored} />}
+        {isSwitching && videoOn && <p className={filterCss.switching} role="status">Switching camera</p>}
       </div>
       {!(stream && videoOn && size) && (
         // Someone with mic and camera off has nothing to connect yet, so their tile is simply complete.
@@ -118,6 +124,7 @@ export default function VideoTile({ tile, style, isMain, isSpeaking, audio, onSp
       <TileActions tile={tile} audio={audio} isMain={isMain} isFull={isFull} onSpotlight={onSpotlight} onHostMute={onHostMute} onFullScreen={toggle} onMenu={onMenu} />
       <div className="tile-labels">
         {tile.isSharing && <p className="tile-sharing"><ShareIcon />{STR.videoTile.screenSharing}</p>}
+        {hasFilter && !isCaptured && <p className="tile-badge">Filter on</p>}
         {isOutOfRecording && !isCaptured && <p className="tile-badge">Hidden from recording</p>}
         <p className="tile-badge">
           <DeviceState name={STR.common.mic} on={micOn} onIcon={MicIcon} offIcon={MicOffIcon} />

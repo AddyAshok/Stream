@@ -1,5 +1,6 @@
 import { JOIN_TIMEOUT_MS, MAX_CHAT_LENGTH, MAX_PARTICIPANTS } from "../config.js";
 import { roomLink } from "../features/invites/links.js";
+import { createFilterRules } from "../features/filters/rules.js";
 import { createInviteRules } from "../features/invites/rules.js";
 import { createLayoutRules } from "../features/layout/rules.js";
 import { isEmojiMessage, isReaction } from "../features/reactions/reactions.js";
@@ -22,7 +23,7 @@ const cleanTrackId = (id) => (typeof id === "string" ? id.slice(0, 100) : "");
  * The interviewer's session: the "server" of the meeting. Every permission is decided here.
  * Participants only send requests; status, member list, mute and chat go out from here.
  *
- * Participant -> host: join, request, media, chat, reaction, invite, relay, leave
+ * Participant -> host: join, request, media, filter, chat, reaction, invite, relay, leave
  * Host -> participant: welcome, denied, rejected, approved, meeting, chat, reaction, special, invite-link, closed
  */
 export function createHostSession({ roomId, name, getOutgoingStream, handlers }) {
@@ -72,6 +73,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   const findInvite = (token) => room.invites.find((i) => i.token === token);
   const reactions = createReactionRules(room, findInvite);
   const invites = createInviteRules(room, findInvite);
+  const filters = createFilterRules(room, findInvite);
   const layout = createLayoutRules(room);
   const joined = () => [...clients].filter((c) => c.seq).sort((a, b) => a.seq - b.seq);
   /** Names a person for the layout, also after they reconnect. The token itself must stay secret. */
@@ -82,9 +84,9 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   }
   const memberList = () => [
     self,
-    ...joined().map((c) => ({ ...c, key: keyOf(c.token), isHost: false, hostMuted: Boolean(findInvite(c.token)?.hostMuted) })),
-  ].map(({ id, key, name, isHost, deviceType: type, fit, landscape, mic, video, screen, hostMuted, hd, seq }) => ({
-    id, key, name, isHost, deviceType: type, fit: cleanFit(fit), landscape: landscape === true, mic, video, screen, hostMuted, hd: hd === true, seq,
+    ...joined().map((c) => ({ ...c, filter: filters.of(c), key: keyOf(c.token), isHost: false, hostMuted: Boolean(findInvite(c.token)?.hostMuted) })),
+  ].map(({ id, key, name, isHost, deviceType: type, fit, landscape, mic, video, screen, hostMuted, hd, filter, seq }) => ({
+    id, key, name, isHost, deviceType: type, fit: cleanFit(fit), landscape: landscape === true, mic, video, screen, hostMuted, hd: hd === true, filter: filter || "", seq,
   }));
 
   function send(client, message) {
@@ -103,7 +105,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     };
     for (const c of clients) {
       // People in the lobby do not get the member list, so they cannot connect to anyone.
-      if (c.token) send(c, { ...meeting, reactions: { ...reactions.allowedFor(c), isFloatingOff: !room.reactions.floating }, canInvite: Boolean(c.seq) && invites.mayInvite(c), ...(c.seq && { layout: layout.forEveryone() }), members: c.seq ? members : [] });
+      if (c.token) send(c, { ...meeting, reactions: { ...reactions.allowedFor(c), isFloatingOff: !room.reactions.floating }, canInvite: Boolean(c.seq) && invites.mayInvite(c), canFilter: Boolean(c.seq) && filters.mayUse(c), ...(c.seq && { layout: layout.forEveryone() }), members: c.seq ? members : [] });
     }
     if (room.status === "ongoing" && self.ready) {
       mesh.sync(members, selfId);
@@ -119,6 +121,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       recording,
       reactions: { ...reactions.forHost(self, joined()), isFloatingOff: !room.reactions.floating },
       inviteAccess: { canInvite: true, link: roomLink(roomId), settings: invites.forHost(joined()) },
+      filterAccess: { canUse: true, settings: filters.forHost(joined()) },
       layout: layout.forHost(),
       invites: room.invites.map((invite) => {
         const client = [...clients].find((c) => c.token === invite.token);
@@ -217,6 +220,9 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       admit(client);
     } else if (msg.type === "fit" && client.token) client.fit = cleanFit(msg.mode);
     else if (msg.type === "orient" && client.token) client.landscape = msg.landscape === true;
+    else if (msg.type === "filter" && client.seq) {
+      if (!filters.choose(client, msg.id)) return;
+    }
     else if (msg.type === "relay" && client.seq) return relay.want(client.id, client.seq, String(msg.source), msg.on === true);
     else if (msg.type === "chat" && client.seq) return relayChat(client, msg.text);
     else if (msg.type === "invite" && client.seq) return handleInvite(client, msg.action);
@@ -330,6 +336,24 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       const invite = findInvite(joined().find((c) => c.id === id)?.token);
       if (!invite) return;
       invite.mayInvite = on;
+      publish();
+    },
+    setFilter(id) {
+      if (filters.choose(self, id)) publish();
+    },
+    /** Saved on the invite, like setHostMuted. Taking it away also removes the filter at once. */
+    setMayFilter(id, on) {
+      const client = joined().find((c) => c.id === id);
+      if (!client) return;
+      filters.allow(client, on);
+      publish();
+    },
+    setAllMayFilter(on) {
+      joined().forEach((client) => filters.allow(client, on));
+      publish();
+    },
+    setFiltersInRecording(on) {
+      filters.setInRecording(on);
       publish();
     },
     /** sizes: { [key]: share }, or null for the normal layout. */

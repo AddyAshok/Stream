@@ -1,6 +1,7 @@
 import { CALL_QUALITY } from "../config.js";
 import { isHandheld } from "./device.js";
 import { logJoin } from "./joinLog.js";
+import { cameraOf } from "./trackSource.js";
 
 const { levels, hdOthers, halfFrom } = CALL_QUALITY;
 const CHECK_MS = 3000;
@@ -130,7 +131,7 @@ export function createCallQuality({ getLinks, onTooMuch }) {
     const params = sender?.getParameters();
     if (!params?.encodings?.length || level === null) return;
     const { short, bitrate } = levels[level];
-    const size = shortSide(sender.track.getSettings());
+    const size = shortSide(cameraOf(sender.track).getSettings());
     const isBlank = size > 0 && size <= 180; // the black picture while the camera is off
     Object.assign(params.encodings[0], {
       maxBitrate: others >= halfFrom ? CALL_QUALITY.halfBitrates[Math.min(others - halfFrom, CALL_QUALITY.halfBitrates.length - 1)] : bitrate,
@@ -204,8 +205,8 @@ export function createCallQuality({ getLinks, onTooMuch }) {
       else if (isNewCount) apply(); // same size, but the bitrate also depends on the number of people
     },
     setCamera(track) {
-      if (track === camera) return;
-      camera = track;
+      if (cameraOf(track) === camera) return;
+      camera = cameraOf(track);
       isHdOff = false;
       rules.settle();
       if (level !== null) apply();

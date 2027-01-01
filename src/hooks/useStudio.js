@@ -19,6 +19,7 @@ const DEFAULTS = {
 /**
  * The look of the reel: settings plus draw(), which the previews and the reel recording share.
  * largeId: the person made larger in the reel. spotlightId: the spotlight on my screen.
+ * hasFilters: people's filters are in the recordings too (features/filters).
  * badge: the channel badge, or null.
  * recorded: which tiles are in the recording and how large, from features/layout/useLayout.js. The
  * others keep their video open, so they can come back without a gap.
@@ -26,13 +27,13 @@ const DEFAULTS = {
  * isReady: keep every video open, so a recording has everyone's picture from its first frame.
  * isActive: a preview or a recording is running.
  */
-export function useStudio({ recorded, chat, badge, people, screenTiles, largeId, spotlightId, isReady, isActive }) {
+export function useStudio({ hasFilters, recorded, chat, badge, people, screenTiles, largeId, spotlightId, isReady, isActive }) {
   const [settings, setSettings] = useState(DEFAULTS);
   const pool = useRef(null);
   pool.current ??= createVideoPool();
   const meter = useRef(null);
   const latest = useRef({});
-  latest.current = { recorded, chat, badge, people, screenTiles, largeId, spotlightId, settings };
+  latest.current = { hasFilters, recorded, chat, badge, people, screenTiles, largeId, spotlightId, settings };
 
   const needsMeter = isActive && settings.layout === "speaker";
   useEffect(() => {
@@ -56,7 +57,7 @@ export function useStudio({ recorded, chat, badge, people, screenTiles, largeId,
       people: now.people,
       screens: now.screenTiles,
       shown: now.recorded.tiles.map((t) => t.id),
-      options: { ...ROOM_LOOK, largeId: now.spotlightId, sharesById: now.recorded.sharesById, isFull: now.recorded.isFull, frame: now.recorded.frame },
+      options: { ...ROOM_LOOK, largeId: now.spotlightId, sharesById: now.recorded.sharesById, isFull: now.recorded.isFull, frame: now.recorded.frame, filters: now.hasFilters },
       badge: now.badge,
       chat: now.chat,
     };
@@ -80,6 +81,7 @@ export function useStudio({ recorded, chat, badge, people, screenTiles, largeId,
     const speaker = layout === "speaker" ? meter.current?.speakerId() || now.people.find((p) => tiles.includes(p))?.id : "";
     drawLayout(ctx, format, [...now.people.filter((p) => tiles.includes(p)), ...extra], {
       ...(isRoom ? ROOM_LOOK : look),
+      filters: now.hasFilters,
       badge: now.badge,
       screens: now.screenTiles.filter((s) => tiles.includes(s)),
       sharesById,
