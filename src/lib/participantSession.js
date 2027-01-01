@@ -2,6 +2,7 @@ import { cleanShared } from "../features/layout/rules.js";
 import { roomLink } from "../features/invites/links.js";
 import { cleanAllowed } from "../features/reactions/rules.js";
 import { HOST_GRACE_MS, JOIN_ATTEMPTS, JOIN_TIMEOUT_MS, RETRY_MS } from "../config.js";
+import { isStrongComputer } from "./callQuality.js";
 import { createMesh } from "./mesh.js";
 import { deviceType } from "./device.js";
 import { candidateTypes, logJoin } from "./joinLog.js";
@@ -25,6 +26,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
   let conn = null;
   let phase = "connecting";
   let media = { ready: false, mic: false, video: false, screen: "" };
+  let hd = isStrongComputer(); // I can show 1080p; see callQuality.js
   let landscape = false; // my phone is held sideways
   let fit = "blur"; // how my phone video should look to others
   let closed = false;
@@ -35,7 +37,11 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
   let slowTimer;
 
   const relay = createRelayReceiver({ hostId, send: (msg) => send(msg), onStreams: handlers.onStreams, onScreens: handlers.onScreens });
-  const mesh = createMesh({ getPeer: () => signaling.peer, getOutgoingStream, onStreams: relay.setDirect });
+  const mesh = createMesh({ getPeer: () => signaling.peer, getOutgoingStream, onStreams: relay.setDirect, onTooMuch: () => {
+    if (!hd) return;
+    hd = false;
+    sendMedia();
+  } });
   const screens = createScreenLinks({ getPeer: () => signaling.peer, onScreens: relay.setDirectScreens });
   const isInside = () => ["lobby", "joined", "reconnecting"].includes(phase);
 
@@ -54,6 +60,10 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
 
   function send(message) {
     if (conn?.open) conn.send(message);
+  }
+
+  function sendMedia() {
+    if (media.ready) send({ type: "media", ...media, hd });
   }
 
   function finish(reason) {
@@ -199,7 +209,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
       if (phase !== "reconnecting") setPhase("lobby");
       send({ type: "fit", mode: fit });
       send({ type: "orient", landscape });
-      if (media.ready) send({ type: "media", ...media });
+      sendMedia();
     } else if (msg.type === "meeting" && Array.isArray(msg.members)) {
       const selfId = signaling.peer.id;
       const inside = msg.members.some((m) => m.id === selfId);
@@ -266,7 +276,7 @@ export function createParticipantSession({ roomId, token, name, getOutgoingStrea
     },
     setMedia(next) {
       media = next;
-      if (media.ready && isInside()) send({ type: "media", ...media });
+      if (isInside()) sendMedia();
     },
     setLandscape(value) {
       landscape = value;

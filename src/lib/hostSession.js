@@ -5,6 +5,7 @@ import { createLayoutRules } from "../features/layout/rules.js";
 import { isEmojiMessage, isReaction } from "../features/reactions/reactions.js";
 import { isSpecial, MIN_GAP_MS as SPECIAL_GAP_MS } from "../features/specials/specials.js";
 import { createReactionRules } from "../features/reactions/rules.js";
+import { isStrongComputer } from "./callQuality.js";
 import { createMesh } from "./mesh.js";
 import { loadRoom, saveRoom } from "./roomStore.js";
 import { deviceType } from "./device.js";
@@ -47,6 +48,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
     video: false,
     screen: "", // id of the shared screen's video track; "" while not sharing
     hostMuted: false,
+    hd: isStrongComputer(), // can show 1080p; see callQuality.js
     seq: nextSeq(),
   };
 
@@ -55,6 +57,10 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   const mesh = createMesh({ getPeer: () => signaling.peer, getOutgoingStream, onStreams: (streams) => {
     relay.sync({ streams });
     handlers.onStreams(streams);
+  }, onTooMuch: () => {
+    if (!self.hd) return;
+    self.hd = false;
+    publish();
   } });
   const screens = createScreenLinks({ getPeer: () => signaling.peer, onScreens: (screens) => {
     relay.sync({ screens });
@@ -77,8 +83,8 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
   const memberList = () => [
     self,
     ...joined().map((c) => ({ ...c, key: keyOf(c.token), isHost: false, hostMuted: Boolean(findInvite(c.token)?.hostMuted) })),
-  ].map(({ id, key, name, isHost, deviceType: type, fit, landscape, mic, video, screen, hostMuted, seq }) => ({
-    id, key, name, isHost, deviceType: type, fit: cleanFit(fit), landscape: landscape === true, mic, video, screen, hostMuted, seq,
+  ].map(({ id, key, name, isHost, deviceType: type, fit, landscape, mic, video, screen, hostMuted, hd, seq }) => ({
+    id, key, name, isHost, deviceType: type, fit: cleanFit(fit), landscape: landscape === true, mic, video, screen, hostMuted, hd: hd === true, seq,
   }));
 
   function send(client, message) {
@@ -206,6 +212,7 @@ export function createHostSession({ roomId, name, getOutgoingStream, handlers })
       client.ready = client.ready || msg.ready === true;
       client.mic = msg.mic === true;
       client.video = msg.video === true;
+      client.hd = msg.hd === true;
       client.screen = cleanTrackId(msg.screen);
       admit(client);
     } else if (msg.type === "fit" && client.token) client.fit = cleanFit(msg.mode);

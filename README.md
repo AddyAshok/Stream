@@ -243,7 +243,7 @@ What this cannot prevent: someone who has an invite link and extracts the host p
 - **Mobile screen share:** live capture of the whole screen is not possible in Android browsers; photos, screenshots and videos can be shared instead; see "Spotlight and screen share".
 - **Recordings are saved locally,** on the interviewer's computer only, and stay in browser memory until they are stopped. If the tab crashes, the recording is lost. Use Chrome or Edge. Some players show the wrong length for `.webm` files.
 - **Allow several downloads:** the first time both files are saved, the browser may ask for permission. Choose Allow.
-- **Upload speed:** everyone sends video directly to everyone else. Cameras are sent at 720p, up to 2.5 Mbps to each person, so with 4 people everyone needs up to 7.5 Mbps upload. With 5 or 6 people, cameras are sent at 360p, about 3 Mbps in total. The presenter needs more.
+- **Upload speed:** everyone sends video directly to everyone else. With 2 people on strong computers, cameras are sent at 1080p, up to 4.5 Mbps. With 3 or 4 people, on phones and on weaker computers they are sent at 720p, up to 2.5 Mbps to each person. The app lowers the quality by itself when a computer is too busy, and raises it again later (`src/lib/callQuality.js`). With 4 people everyone needs up to 7.5 Mbps upload. With 5 or 6 people, cameras are sent at 360p, about 3 Mbps in total. The presenter needs more.
 - **Lost connections:** after a crash or network loss, a seat becomes free in about 15 seconds.
 - **Invites and notes** are stored in the interviewer's browser. Reopen the room in the same browser.
 

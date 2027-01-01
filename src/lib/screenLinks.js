@@ -1,5 +1,5 @@
 import { ANSWER_TIMEOUT_MS, NO_REPLY_MS, RETRY_MS } from "../config.js";
-import { preferVideoCodecs, tuneVideo } from "./videoQuality.js";
+import { preferVideoCodecs, tuneScreen } from "./videoQuality.js";
 
 export const isScreenCall = (call) => call.metadata?.kind === "screen";
 
@@ -53,7 +53,7 @@ export function createScreenLinks({ getPeer, onScreens }) {
     pc?.addEventListener("connectionstatechange", () => {
       if (pc.connectionState !== "connected") return;
       clearTimeout(link.timer);
-      tuneVideo(pc, outgoing.size, true);
+      tuneScreen(pc, outgoing.size);
     });
   }
 

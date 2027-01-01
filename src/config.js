@@ -42,10 +42,20 @@ export const MIC_PROCESSING = {
 export const MAX_PARTICIPANTS = 6; // including the interviewer
 
 // ---- Call quality ----
-// Everyone gets their own copy of the video, so the bitrate of each falls as more people join.
-// Index = number of other people - 1.
-export const CALL_VIDEO_BITRATES = [2_500_000, 2_500_000, 2_500_000, 700_000, 500_000];
-export const HALF_SIZE_FROM = 4; // with this many other people or more, the camera is sent at half size
+// Everyone gets their own copy of the video, so less is sent as more people join. lib/callQuality.js
+// picks the level: the best one allowed, and lower while this computer is too busy.
+export const CALL_QUALITY = {
+  levels: [ // short: the short side of the picture
+    { short: 1080, bitrate: 4_500_000 },
+    { short: 720, bitrate: 2_500_000 },
+    { short: 540, bitrate: 1_400_000 },
+    { short: 360, bitrate: 700_000 },
+  ],
+  hdOthers: 1, // 1080p only with this many other people, and only between strong computers
+  halfFrom: 4, // with this many other people or more, always the last level
+  halfBitrates: [700_000, 500_000], // for 4 and 5 other people
+};
+export const SCREEN_BITRATES = [2_500_000, 2_500_000, 2_500_000, 700_000, 500_000]; // index = viewers - 1
 export const VIDEO_CODECS = ["VP9", "VP8"]; // in order of preference
 
 // ---- Recording ----

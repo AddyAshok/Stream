@@ -1,4 +1,4 @@
-import { CALL_VIDEO_BITRATES, HALF_SIZE_FROM, VIDEO_CODECS } from "../config.js";
+import { SCREEN_BITRATES, VIDEO_CODECS } from "../config.js";
 
 /**
  * Puts VP9/VP8 first in the m=video line of the SDP. The other codecs stay as a
@@ -16,18 +16,15 @@ export function preferVideoCodecs(sdp) {
   });
 }
 
-/**
- * Limits the outgoing video by the number of people. Up to 4 people send 720p; with 5 or 6,
- * cameras are sent at half size to save CPU and upload; a shared screen always keeps its full size so text stays readable.
- */
-export async function tuneVideo(peerConnection, remoteCount, isScreen) {
+/** Limits a shared screen by the number of viewers. It always keeps its full size, so text stays readable. Cameras: callQuality.js. */
+export async function tuneScreen(peerConnection, viewers) {
   const sender = peerConnection?.getSenders().find((s) => s.track?.kind === "video");
   const params = sender?.getParameters();
   if (!params?.encodings?.length) return;
-  const step = Math.min(Math.max(remoteCount, 1), CALL_VIDEO_BITRATES.length) - 1;
-  params.encodings[0].maxBitrate = CALL_VIDEO_BITRATES[step];
+  const step = Math.min(Math.max(viewers, 1), SCREEN_BITRATES.length) - 1;
+  params.encodings[0].maxBitrate = SCREEN_BITRATES[step];
   params.encodings[0].maxFramerate = 30;
-  params.encodings[0].scaleResolutionDownBy = remoteCount >= HALF_SIZE_FROM && !isScreen ? 2 : 1;
+  params.encodings[0].scaleResolutionDownBy = 1;
   try {
     await sender.setParameters(params);
   } catch (err) {

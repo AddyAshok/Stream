@@ -1,7 +1,8 @@
 import { ANSWER_TIMEOUT_MS, DEAD_CONNECTION_MS, DIRECT_RETRY_MS, NO_REPLY_MS, RETRY_MS } from "../config.js";
 import { describeLink } from "./linkStats.js";
 import { candidateTypes, logJoin } from "./joinLog.js";
-import { preferVideoCodecs, tuneVideo } from "./videoQuality.js";
+import { createCallQuality } from "./callQuality.js";
+import { preferVideoCodecs } from "./videoQuality.js";
 
 /**
  * Direct video and audio connections from each participant to all the others.
@@ -10,7 +11,7 @@ import { preferVideoCodecs, tuneVideo } from "./videoQuality.js";
  * In every pair the one who came later (larger seq) calls, so there are never two calls.
  * Rejoining gives a new seq, so an old connection is recognized and removed.
  */
-export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
+export function createMesh({ getPeer, getOutgoingStream, onStreams, onTooMuch }) {
   const links = new Map(); // peer id -> { call, seq, stream, timer }
   const pending = new Map(); // peer id -> call that arrived before the member list
   const tries = new Map(); // peer id + seq -> answered calls that still did not connect
@@ -21,7 +22,16 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
   const publish = () =>
     onStreams(Object.fromEntries([...links].filter(([, l]) => l.stream && l.isConnected).map(([id, l]) => [id, l.stream])));
   const findMember = (id, seq) => members.find((m) => m.id === id && m.seq === seq);
-  const tune = (link) => tuneVideo(link.call?.peerConnection, members.length - 1, false);
+  /** What I send now. The quality control needs the camera in it. */
+  function outgoing() {
+    const stream = getOutgoingStream();
+    quality.setCamera(stream.getVideoTracks()[0]);
+    return stream;
+  }
+  const quality = createCallQuality({
+    getLinks: () => [...links.values()].filter((l) => l.isConnected && l.call?.peerConnection).map((l) => l.call.peerConnection),
+    onTooMuch,
+  });
 
   function drop(id) {
     const link = links.get(id);
@@ -84,8 +94,8 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
       if (pc.connectionState === "connected") {
         clearTimeout(link.timer);
         tries.delete(key);
-        tune(link);
         setConnected(true);
+        quality.addLink(pc);
       } else if (pc.connectionState === "disconnected") lostTimer = setTimeout(() => setConnected(false), DEAD_CONNECTION_MS);
     };
     link.watch = () => call.peerConnection?.addEventListener("connectionstatechange", onState);
@@ -96,12 +106,12 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
 
   function dial(member) {
     const options = { metadata: { seq: self.seq }, sdpTransform: preferVideoCodecs };
-    attach(member, getPeer().call(member.id, getOutgoingStream(), options));
+    attach(member, getPeer().call(member.id, outgoing(), options));
   }
 
   function accept(member, call) {
     attach(member, call);
-    call.answer(getOutgoingStream(), { sdpTransform: preferVideoCodecs });
+    call.answer(outgoing(), { sdpTransform: preferVideoCodecs });
     links.get(member.id)?.watch?.(); // the connection exists only after answer()
   }
 
@@ -125,7 +135,8 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
           dial(member);
         }
       }
-      links.forEach(tune);
+      const others = members.filter((m) => m.id !== selfId);
+      quality.setPeople(others.length, others.every((m) => m.hd));
     },
 
     /** In the list: answer. Otherwise wait a moment for the list, then reject. */
@@ -157,15 +168,17 @@ export function createMesh({ getPeer, getOutgoingStream, onStreams }) {
     /** Swaps the outgoing mic or camera track without reconnecting. */
     replaceTrack(track) {
       if (!track) return;
-      for (const { call } of links.values()) {
+      const swaps = [...links.values()].map(({ call }) => {
         const senders = call?.peerConnection?.getSenders() || [];
-        senders.find((s) => s.track?.kind === track.kind)?.replaceTrack(track).catch(() => {});
-      }
+        return senders.find((s) => s.track?.kind === track.kind)?.replaceTrack(track).catch(() => {});
+      });
+      if (track.kind === "video") Promise.all(swaps).then(() => quality.setCamera(track));
     },
 
     close() {
       members = [];
       self = null;
+      quality.setPeople(0, false);
       tries.clear();
       [...links.keys()].forEach(drop);
       pending.forEach((call) => call.close());
